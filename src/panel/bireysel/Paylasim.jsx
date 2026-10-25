@@ -489,6 +489,10 @@ function NfcYaz({ profile }) {
 // =============================================================== kendi alan adı
 const ALAN_HATA = {
   alan_adi_dogrulanmamis: 'Önce bu alan adını Kimlik bölümünden doğrulamanız gerekiyor.',
+  // Kök alan adı bilerek reddediliyor: kartvizit kurumsal sitenin yerine
+  // geçmemeli, üstelik kök alan adında CNAME geçersizdir (zone apex'te
+  // SOA/NS ile bir arada olamaz) ve mail kayıtlarını da bozar.
+  kok_alan_adi: 'Kök alan adı bağlanamaz: kartınız o adresteki sitenizin yerine geçerdi. Bunun yerine bir alt alan adı kullanın.',
   gecersiz_alan_adi: 'Adres geçerli görünmüyor. Örnek: kart.ornek.com.tr',
   adres_kullanimda: 'Bu adres başka bir hesapta kullanılıyor.',
   adres_baska_projede: 'Bu adres başka bir yerde kullanımda; önce oradan kaldırılması gerekiyor.',
@@ -535,7 +539,13 @@ function AlanAdi({ ctx }) {
     try {
       const { data, error } = await supabase.rpc('custom_domain_claim', { p_host: host.trim(), p_persona_id: null })
       if (error) throw error
-      if (!data?.ok) { setMesaj({ tur: 'hata', metin: ALAN_HATA[data?.hata] || 'İşlem tamamlanamadı.' }); return }
+      if (!data?.ok) {
+        setMesaj({ tur: 'hata', metin: ALAN_HATA[data?.hata] || 'İşlem tamamlanamadı.' })
+        // Sunucu kök alan adında bir alt alan adı öneriyor; doğrudan
+        // girdiye yazıyoruz ki kullanıcı elle düzeltmek zorunda kalmasın.
+        if (data?.hata === 'kok_alan_adi' && data?.oneri) setHost(data.oneri)
+        return
+      }
       setHost('')
       await yenile()
       setMesaj({ tur: 'bilgi', metin: 'Adres kaydedildi. Şimdi DNS kaydını ekleyip “Bağla”ya basın.' })
@@ -594,7 +604,7 @@ function AlanAdi({ ctx }) {
       <KartBaslik
         id="p-alan"
         baslik="Kendi alan adınız"
-        alt="Kartınız kendi adresinizde açılsın: kart.ornek.com.tr. Önce alan adını Kimlik bölümünden doğrulamanız gerekir."
+        alt="Kartınız kendi adresinizde açılsın: kart.ornek.com.tr. Alan adınızın kökü değil, bir ALT alan adı bağlanır — kurumsal siteniz yerinde kalır. Önce alan adını Kimlik bölümünden doğrulamanız gerekir."
       />
       <Mesaj mesaj={mesaj} />
       {liste === null ? null : (
@@ -624,13 +634,18 @@ function AlanAdi({ ctx }) {
                 {k.durum !== 'baglandi' && (
                   <div className="flex flex-col gap-2 border-t border-cizgi pt-3 text-[13px]">
                     <p className="text-metin-2">
-                      Alan adı sağlayıcınızda <b className="text-metin font-semibold">{k.host.split('.')[0]}</b> için bir <b className="text-metin font-semibold">CNAME</b> kaydı oluşturun ve şunu hedef gösterin:
+                      {k.alan_adi_koku ? <><b className="text-metin font-semibold">{k.alan_adi_koku}</b> alan adınızın DNS ayarlarında </> : 'Alan adı sağlayıcınızda '}
+                      <b className="text-metin font-semibold">{k.kayit_adi || k.host}</b> adıyla bir <b className="text-metin font-semibold">CNAME</b> kaydı oluşturun ve şunu hedef gösterin:
                     </p>
                     <div className="flex items-center gap-2 rounded-[10px] bg-yuzey-2 pl-3 pr-1 h-10">
                       <code className="font-mono text-xs flex-1">{CNAME}</code>
                       <IkonDugme ikon={kopyalandi ? Check : Copy} etiket="CNAME değerini kopyala" onClick={kopyala} className="w-8 h-8" />
                     </div>
                     <p className="text-xs text-metin-2">Bu adreste yalnızca kartınız açılır; panel ve giriş QRtım adresinde kalır. Güvenlik sertifikası otomatik kurulur.</p>
+                    {/* Kök alan adı sunucuda reddediliyor, ama alt alan adında
+                        da (ör. www) halihazırda bir site olabilir. Kaydı yazan
+                        kişi bunu BİLEREK yapsın. */}
+                    <p className="text-xs text-metin-2">Bu alt alan adında şu an bir site yayındaysa yerine kartınız açılır. Alan adınızın kök kaydına ve mail (MX) kayıtlarına dokunmayın.</p>
                   </div>
                 )}
               </div>
