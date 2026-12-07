@@ -16,7 +16,7 @@ create schema auth;
 create function auth.role() returns text language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role' $$;
 create table public.profiles (id uuid primary key default gen_random_uuid(), user_id uuid, name text, email text, created_at timestamptz default now());
 create table public.organizations (id uuid primary key default gen_random_uuid(), name text, type text);
-create table public.organization_members (organization_id uuid, profile_id uuid);
+create table public.members (organization_id uuid, profile_id uuid, accepted_at timestamptz);
 create table public.test_plan (profile_id uuid primary key, plan text, ucretli boolean);
 create function public.gecerli_plan(p uuid) returns jsonb language sql stable as $$
   select case when t.profile_id is null then null else jsonb_build_object('plan', t.plan, 'ucretli', t.ucretli) end
@@ -31,7 +31,7 @@ insert into profiles (id, name, email, created_at) values
   ('${P(3)}','Can','can@x.com', now() - interval '20 days'),
   ('${P(4)}','Deniz','deniz@x.com', now() - interval '200 days');
 insert into organizations (id, name, type) values (gen_random_uuid(), 'Kurum A', 'company'), (gen_random_uuid(), 'Dernek B', 'association');
-insert into organization_members (organization_id, profile_id) select id, '${P(3)}' from organizations where name = 'Kurum A';
+insert into members (organization_id, profile_id, accepted_at) select id, '${P(3)}', now() from organizations where name = 'Kurum A';
 insert into test_plan values ('${P(1)}','professional',true),('${P(2)}','free',false),('${P(3)}','corporate',true);
 `)
 const rol = async (r) => run(`select set_config('request.jwt.claims', '${r ? JSON.stringify({ role: r }) : ''}', false)`)

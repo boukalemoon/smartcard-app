@@ -33,9 +33,12 @@ begin
     into v_toplam, v_y24, v_y7, v_y30
     from public.profiles p;
 
+  -- Kurum üyeliği public.members'ta (kabul edilmiş üyelik). organization_members
+  -- eski bir tablo, canlıda boş: onu saymak herkesi "bireysel" gösterirdi.
   select count(*) into v_bireysel
     from public.profiles p
-   where not exists (select 1 from public.organization_members om where om.profile_id = p.id);
+   where not exists (select 1 from public.members m
+                      where m.profile_id = p.id and m.accepted_at is not null);
 
   select count(*) into v_kurumsal from public.organizations;
 
