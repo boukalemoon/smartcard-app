@@ -5,6 +5,7 @@ import { ChevronsUpDown, Check, X, Mail, Phone } from 'lucide-react'
 import { Avatar, Rozet, Dugme, Girdi, Alan, Yukleniyor } from '../ui'
 import { birlestir, sayi, tarih } from '../bicim'
 import { kurumKisa, rpc, useVeri, gunOnce, UYE_EKLEME_HATALARI } from './veri'
+import { PAKET_AD, hedefPaket } from './paket'
 
 // ---------------------------------------------------------------- başlıklar
 // Tasarımda kart başlıkları 16px; ortak KartBaslik 17px ve alt metinli, bu
@@ -71,7 +72,7 @@ export function KurumSecici({ kurumlar, secili, onSec }) {
       <span className="flex-1 min-w-0 text-left">
         <b className="block text-[13px] font-semibold text-metin truncate">{secili?.name}</b>
         <span className="block text-[11px] text-metin-2 truncate">
-          {rol}{coklu ? ` · ${kurumlar.length} kurumdan` : ''}{secili?.is_stk ? ' · STK' : ''}
+          {rol}{coklu ? ` · ${kurumlar.length} kurumdan` : ''} · {PAKET_AD[secili?.paket || 'temel']}
         </span>
       </span>
     </>
@@ -109,7 +110,7 @@ export function KurumSecici({ kurumlar, secili, onSec }) {
                   <span className="flex-1 min-w-0">
                     <b className="block text-[13px] font-semibold text-metin truncate">{k.name}</b>
                     <span className="block text-[11px] text-metin-2 truncate">
-                      {k.is_admin ? 'Yönetici' : 'Üye'} · {sayi(k.member_count)} üye{k.is_stk ? ' · STK' : ''}
+                      {k.is_admin ? 'Yönetici' : 'Üye'} · {sayi(k.member_count)} {k.is_stk ? 'üye' : 'çalışan'} · {PAKET_AD[k.paket || 'temel']}
                     </span>
                   </span>
                   {Number(k.pending_applications) > 0 && (
@@ -246,7 +247,8 @@ export function DavetPenceresi({ acik, kurum, onKapat, onGonderildi, bildir }) {
     try {
       const data = await rpc('org_add_member_by_email', { p_org_id: kurum.id, p_email: temiz })
       if (!data?.ok) { setHata(UYE_EKLEME_HATALARI[data?.hata] || 'Davet gönderilemedi.'); return }
-      bildir(`${data.ad || temiz} kişisine davet gönderildi. Kabul ettiğinde üye olacak.`, 'success')
+      // Sunucu adresin kayıtlı olup olmadığını söylemez (B-20): tek yanıt.
+      bildir(`${temiz} doğrulanmış bir QRtım hesabına aitse davet iletildi. Kabul ettiğinde üye olacak.`, 'success')
       setEposta('')
       onGonderildi?.()
       onKapat()
@@ -416,6 +418,35 @@ export function UyeDetayi({ kurum, uye, aralik, onKapat, islemler }) {
           </div>
         )}
       </aside>
+    </div>
+  )
+}
+
+
+// Paketi olmayan kurumda ücretli bölüm: ne olduğunu ve hangi pakette
+// açıldığını söyler. Sunucu da aynı kuralı uygular (org_paketi).
+const PAKET_ICERIK = {
+  stk: ['Herkese açık başvuru formu ve başvuru yönetimi', 'Herkese açık üye dizini', 'Üye bazlı ölçüm ve rapor indirme'],
+  kurumsal: ['Şirket e-postasıyla doğrulanan çalışan başvuruları', 'Çalışan bazlı kartvizit ölçümü ve rapor indirme', 'Çalışanlara lisans dağıtımı'],
+}
+export function PaketKilidi({ kurum, bolumAdi, bireyseleGec }) {
+  const hedef = hedefPaket(kurum)
+  return (
+    <div className="rounded-2xl border border-vurgu/40 bg-vurgu-acik/40 p-5 flex flex-col gap-3" role="status">
+      <div>
+        <p className="font-baslik text-base font-bold">{bolumAdi} {PAKET_AD[hedef]} paketinde</p>
+        <p className="text-[13px] text-metin-2 mt-0.5">
+          {kurum?.is_admin
+            ? `Bu kurum şu an Temel pakette. ${PAKET_AD[hedef]} paketine geçen yöneticinin kurumlarında şunlar açılır:`
+            : 'Bu bölümü kurum yöneticisi açabilir.'}
+        </p>
+      </div>
+      <ul className="flex flex-col gap-1 text-[13px]">
+        {PAKET_ICERIK[hedef].map((m) => <li key={m} className="flex gap-2"><span aria-hidden="true">•</span>{m}</li>)}
+      </ul>
+      {kurum?.is_admin && bireyseleGec && (
+        <div><Dugme tur="ana" onClick={() => bireyseleGec('hesap')}>Paketleri gör</Dugme></div>
+      )}
     </div>
   )
 }

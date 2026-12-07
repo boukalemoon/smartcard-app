@@ -1,12 +1,15 @@
 // Kartım düzenleyicisinin veri yardımcıları — bileşen içermez.
 //
-// Bloklar sunucuda ayrı bir tablo DEĞİL: her blok, profilin (persona) gerçek
+// Bloklar çoğunlukla ayrı bir tablo DEĞİL: her blok, profilin (persona) gerçek
 // alanlarının ve anahtarlarının bir görünümüdür. Bloğun görünürlüğü, içindeki
 // alanların görünürlüğünden hesaplanır; bloğa yazmak o alanlara yazmaktır.
+// İstisna: kullanıcının eklediği bloklar (Bağlantı…) persona_blocks tablosunda
+// gerçek kayıttır ve yalnız persona_block_* RPC'leriyle yazılır.
 import {
   User, Briefcase, CreditCard, CalendarDays, Landmark, Share2, FileText,
   ShoppingBag, Star, Receipt, BadgeCheck,
 } from 'lucide-react'
+import { TUR, blokAdi, blokOzeti } from '../../../lib/ozelBloklar'
 import { tl } from '../../bicim'
 
 // Görünürlük seviyeleri. Sunucu (persona_set_field) bugün yalnız public ve
@@ -54,6 +57,30 @@ const HATALAR = {
   persona_bulunamadi: 'Profil bulunamadı; sayfayı yenileyin.',
   gorunen_ad_cok_uzun: 'Görünen ad en fazla 80 karakter olabilir.',
   gecersiz_sosyal_gorunum: 'Geçersiz görünüm seçimi.',
+  // Profil blokları (persona_block_*)
+  gecersiz_adres: 'Geçerli bir web adresi girin (https://…).',
+  gecersiz_baslik: 'Başlık 1–80 karakter olmalı.',
+  aciklama_cok_uzun: 'Açıklama en fazla 140 karakter olabilir.',
+  gecersiz_duzen: 'Geçersiz düzen seçimi.',
+  gecersiz_gorsel: 'Görsel buradan yüklenmeli; dış adres kabul edilmez.',
+  ucretli_ozellik: 'Öne çıkan düzen ücretli planlarda (Öğrenci ve üstü).',
+  blok_bulunamadi: 'Blok bulunamadı; sayfayı yenileyin.',
+  gecersiz_sira: 'Sıralama kaydedilemedi; sayfayı yenileyin.',
+  gecersiz_hedef: 'Kopyalanacak profili seçin.',
+  // Adım 2 türleri
+  gecersiz_etiket: 'Buton yazısı 1–40 karakter olmalı.',
+  gecersiz_telefon: 'Geçerli bir telefon numarası girin (ülke koduyla, örn. +90…).',
+  gecersiz_eposta: 'Geçerli bir e-posta adresi girin.',
+  gecersiz_eylem: 'Geçersiz buton türü.',
+  gecersiz_metin: 'Metin 1–1000 karakter olmalı.',
+  gecersiz_video: 'Yalnız YouTube ve Vimeo video adresleri (https://…) kabul edilir.',
+  gecersiz_galeri: 'Galeride 1–12 görsel olmalı.',
+  gecersiz_konum: 'Yer adı ve şehir gerekli.',
+  adres_gerekli: 'Tam adres seçiliyken açık adres gerekli.',
+  gecersiz_koleksiyon: 'Bağlantı yalnız aynı profildeki bir koleksiyona alınabilir.',
+  gorsel_siniri: 'Planınızın görsel sınırına ulaştınız. Daha fazla görsel için üst pakete geçin.',
+  // Ücretsiz planda şirket bilgisi tek profilde (persona_set_field)
+  sirket_tek_profil: 'Ücretsiz planda şirket bilgisi yalnız bir profilde gösterilebilir. Diğer profildeki şirketi kapatın ya da ikinci şirketiniz için planınızı yükseltin.',
 }
 const DEGER_TURU = {
   email: 'e-posta', phone: 'telefon', url: 'bağlantı (https:// ile)',
@@ -66,6 +93,16 @@ export function hataMesaji(data, varsayilan = 'İşlem tamamlanamadı') {
   // "İşlem tamamlanamadı" yazmak teşhisi imkânsızlaştırıyordu: social_layout
   // eklenirken listeye yazılmadığı için tam bu yaşandı (19.10.2026). Alan adı
   // mesaja giriyor ki bir daha olursa ne olduğu görünsün.
+  if (data.hata === 'tur_siniri') {
+    const ad = data.tur === 'video' ? 'video' : 'galeri'
+    return `Ücretsiz planda hesap başına ${data.sinir} ${ad} hakkı var ve kullanıldı. Diğer şirket profilleriniz için üst pakete geçin.`
+  }
+  if (data.hata === 'ucretli_ozellik' && data.ozellik === 'koleksiyon') {
+    return 'Koleksiyon ücretli planlarda (Öğrenci ve üstü).'
+  }
+  if (data.hata === 'plan_siniri') {
+    return `Bu profilde en fazla ${data.sinir} blok olabilir. Daha fazlası için planınızı yükseltin.`
+  }
   if (data.hata === 'izinsiz_alan') {
     return `Bu alan buradan değiştirilemiyor${data.alan ? ` (${data.alan})` : ''}. Sunucu tarafında izin verilmesi gerekiyor.`
   }
@@ -113,6 +150,9 @@ export function randevuOzeti(r) {
   return parca.join(' · ')
 }
 
+// "https://www.ornek.com/yol/" → "ornek.com/yol"
+export const adresKisa = (u) => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+
 // ------------------------------------------------------------------ bloklar
 // Her bloğun gerçek veriye eşlemesi. `alanlar`: persona alan anahtarları;
 // `tur`: yazma yolunu belirler (alan | odeme | sosyal | randevu | kurum | yakinda).
@@ -147,6 +187,18 @@ export function bloklariHesapla({ editor, profile, randevu, orgCount, sosyalSini
   const fiyatli = hizmetler.filter((h) => Number(h?.price) > 0)
 
   const odemeAcik = !!x.show_payment
+
+  // Kullanıcının eklediği bloklar (persona_blocks). Diğerlerinden farkı:
+  // gerçekten ayrı bir kayıttır ve yalnız BU profile aittir. Anahtar = arşiv
+  // (enabled), seçici = görünürlük.
+  const koleksiyonAdlari = Object.fromEntries((editor.bloklar || []).filter((k) => k.type === 'koleksiyon').map((k) => [k.id, k.content?.title]))
+  const ozel = (editor.bloklar || []).map((k) => ({
+    anahtar: `ozel-${k.id}`, ad: blokAdi(k), ikon: TUR[k.type]?.ikon, tur: 'ozel', veri: k,
+    seviye: k.visibility || 'private', ikiSeviye: true, icerikVar: true,
+    acik: !!k.enabled && k.visibility === 'public',
+    ozet: blokOzeti(k, koleksiyonAdlari),
+  }))
+
   const b = [
     alanBlok('iletisim', 'İletişim · rehbere kaydet', User, ['email', 'phone', 'whatsapp', 'website', 'city'],
       iletisimAdlari.length ? `${iletisimAdlari.join(', ')} · vCard indirme` : 'Telefon, e-posta, web · henüz bilgi yok', { cekirdek: true }),
@@ -157,6 +209,8 @@ export function bloklariHesapla({ editor, profile, randevu, orgCount, sosyalSini
       seviye: 'public', acik: false, icerikVar: true, ikonTon: 'notr',
       ozet: 'Apple ve Google Cüzdan kartı · hazır olunca açılır',
     },
+    // Kartta İletişim'in hemen altında çizildikleri için listede de buradalar.
+    ...ozel,
     {
       anahtar: 'randevu', ad: 'Randevu', ikon: CalendarDays, tur: 'randevu',
       seviye: randevu?.aktif ? 'public' : 'private', sabitSeviye: true,

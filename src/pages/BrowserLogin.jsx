@@ -122,6 +122,10 @@ export default function BrowserLogin() {
       } else if (data.error === 'match_failed') {
         setError('Seçilen sayı bilgisayar ekranındakiyle eşleşmedi. Güvenliğiniz için bu QR iptal edildi; İlgezdi\'de yeni QR oluşturun.')
         setIstek(null)
+      } else if (data.error === 'different_network') {
+        setError('Bu QR başka bir ağdan oluşturulmuş. Güvenliğiniz için onay yalnız İlgezdi\'nin açık olduğu bilgisayarla aynı ağdayken verilebilir. Bu bağlantıyı size başkası gönderdiyse onaylamayın.')
+      } else if (data.error === 'client_update_required') {
+        setError('İlgezdi sürümünüz eski. Güvenli giriş için İlgezdi\'yi güncelleyip yeni QR oluşturun.')
       } else if (data.error === 'not_found_or_expired') {
         setError('QR kodun süresi dolmuş. İlgezdi tarayıcısında QR kodu yenileyip tekrar okutun.')
       } else if (data.error === 'email_not_verified') {

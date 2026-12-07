@@ -11,7 +11,8 @@ import { exportToCSV } from '../../utils/exportHelpers'
 import { Kart, Dugme, Rozet, Avatar, Istatistik, Segment, Secim, BosDurum, Yukleniyor } from '../ui'
 import { sayi, yuzde, birlestir } from '../bicim'
 import { useVeri, rpc, gunOnce, dizinAcikMi } from './veri'
-import { SayfaBas, KartBas, RolRozeti, Sayfalama, UyeDetayi } from './ortak'
+import { SayfaBas, KartBas, RolRozeti, Sayfalama, UyeDetayi, PaketKilidi } from './ortak'
+import { paketi } from './paket'
 
 const BOYUT = 25
 const ay = (d) => d.toLocaleDateString('tr-TR', { month: 'short' })
@@ -98,7 +99,7 @@ function Kutu({ etiket, children }) {
   )
 }
 
-export default function KurumOlcum({ kurum, bildir }) {
+export default function KurumOlcum({ kurum, bildir, bireyseleGec }) {
   const { adimAtla } = useAdimAtlama()
   const [gun, setGun] = useState(30)
   const [sira, setSira] = useState('total')
@@ -275,6 +276,9 @@ export default function KurumOlcum({ kurum, bildir }) {
             </Kart>
           </div>
 
+          {paketi(kurum) === 'temel' ? (
+            <PaketKilidi kurum={kurum} bolumAdi={kurum.is_stk ? 'Üye bazlı ölçüm' : 'Çalışan bazlı ölçüm'} bireyseleGec={bireyseleGec} />
+          ) : (
           <Kart className="overflow-hidden" aria-labelledby="ko-uye">
             <div className="flex justify-between items-center gap-3 flex-wrap px-5 pt-4 pb-3">
               <h2 id="ko-uye" className="font-baslik text-base font-bold">Üye performansı</h2>
@@ -319,6 +323,7 @@ export default function KurumOlcum({ kurum, bildir }) {
             )}
             {satirlar.length > 0 && <Sayfalama sayfa={gecerliSayfa} toplam={satirlar.length} boyut={BOYUT} onSayfa={setSayfa} ek=" kartlı üye" />}
           </Kart>
+          )}
         </>
       )}
 

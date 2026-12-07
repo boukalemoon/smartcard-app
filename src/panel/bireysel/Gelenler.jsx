@@ -293,6 +293,11 @@ function KisiDefteri({ kisiler, setKisiler, ctx }) {
               <Avatar ad={k.name} boyut={36} />
               <div className="flex-1 min-w-0">
                 <b className="block font-semibold text-[14px] truncate">{k.name}</b>
+                {k.onceki_kayit > 0 && (
+                  <span className="block text-[11px] font-semibold text-amber-800 dark:text-amber-300" title="Aynı e-posta ya da telefonla daha önce de bilgi bırakılmış. Eski kayıt silinmez; hangisinin doğru olduğuna siz karar verin.">
+                    Bu iletişim bilgisi daha önce de bırakıldı ({k.onceki_kayit})
+                  </span>
+                )}
                 {k.company && <div className="text-xs text-metin-2 truncate">{k.company}</div>}
                 <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1 text-xs">
                   {k.email && <a href={`mailto:${k.email}`} className="inline-flex items-center gap-1 text-aksan hover:underline break-all"><Mail size={12} aria-hidden="true" />{k.email}</a>}

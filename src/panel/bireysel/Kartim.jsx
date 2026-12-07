@@ -1,12 +1,15 @@
 // KARTIM — blok tabanlı kart düzenleyici (tasarım: PanelKart).
 //
-// Sekmeler profillerdir (persona). Bloklar ayrı bir tablo değil, seçili
+// Sekmeler profillerdir (persona). Hazır bloklar ayrı bir tablo değil, seçili
 // profilin gerçek alanlarının/anahtarlarının görünümüdür: görünürlük alan
 // bazında persona_set_field ile, bölüm anahtarları persona_update ile yazılır.
+// Kullanıcının eklediği bloklar (Bağlantı) ise persona_blocks tablosunda
+// profile ait kayıtlardır; persona_block_* RPC'leriyle yazılır.
 // Her değişiklik anında kaydedilir; bu yüzden "Yayınla" düğmesi yerine profilin
 // yayın durumu (active/paused) yönetilir.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ExternalLink, IdCard, QrCode, Palette } from 'lucide-react'
+import { TUR } from '../../lib/ozelBloklar'
 import { supabase } from '../../lib/supabaseClient'
 import { cardUrl, personaUrl, SITE_URL } from '../../lib/siteUrl'
 import { odemeBilgisiniYaz } from '../../lib/odemeBilgisi'
@@ -80,6 +83,8 @@ export default function Kartim({ ctx }) {
   const [temaAcik, setTemaAcik] = useState(false)
   const [sonKayit, setSonKayit] = useState(null)
   const [simdi, setSimdi] = useState(() => Date.now())
+  // Açık bağlantı düzenleyicisinin kaydedilmemiş hâli: önizleme bunu çizer.
+  const [blokTaslak, setBlokTaslak] = useState(null)
 
   // ---------------------------------------------------------------- yükleme
   useEffect(() => {
@@ -133,7 +138,20 @@ export default function Kartim({ ctx }) {
     [ed, profile, randevu, ctx.orgCount, sosyalSinir],
   )
   const listedekiler = bloklar.filter((b) => b.cekirdek || b.icerikVar || b.acik || eklenenler.includes(b.anahtar))
-  const eklenebilir = bloklar.filter((b) => !listedekiler.includes(b) && b.tur !== 'kurum')
+  const eklenebilir = bloklar.filter((b) => !listedekiler.includes(b) && b.tur !== 'kurum' && b.tur !== 'ozel')
+  // "Blok ekle → <tür>": kayıt sunucuda ancak form kaydedilince oluşur; o
+  // zamana kadar listenin sonunda açık bir taslak satırı durur ('yeni-<tür>').
+  const yeniTur = typeof acikBlok === 'string' && acikBlok.startsWith('yeni-') ? acikBlok.slice(5) : null
+  const satirlar = yeniTur && TUR[yeniTur]
+    ? [...listedekiler, { anahtar: acikBlok, ad: `Yeni ${TUR[yeniTur].ad.toLocaleLowerCase('tr')}`, ikon: TUR[yeniTur].ikon, tur: 'ozel', yeni: true, yeniTur, seviye: 'public', ikiSeviye: true, icerikVar: true, acik: false, ozet: 'Kaydedince karta eklenir' }]
+    : listedekiler
+
+  // Önizlemeye giden kullanıcı blokları: kayıtlılar + açık düzenleyicinin taslağı.
+  const ozelOnizleme = useMemo(() => {
+    const liste = ed?.bloklar || []
+    if (!blokTaslak) return liste
+    return blokTaslak.id === 'yeni' ? [...liste, blokTaslak] : liste.map((k) => (k.id === blokTaslak.id ? { ...k, ...blokTaslak } : k))
+  }, [ed, blokTaslak])
 
   // ---------------------------------------------------------------- yazma
   const kaydedildi = () => { const t = Date.now(); setSonKayit(t); setSimdi(t) }
@@ -258,14 +276,71 @@ export default function Kartim({ ctx }) {
     if (!sonuc) setRandevu((r) => ({ ...r, aktif: !aktif }))
   }
 
+  // ---------------------------------------------------------------- kullanıcı blokları
+  const bloklariYerel = (f) => setEditor((e) => (e ? { ...e, bloklar: f(e.bloklar || []) } : e))
+
+  const blokKopyala = async (id, hedefler, onEk) => {
+    const sonuc = await calistir('persona_block_copy', { p_block_id: id, p_target_persona_ids: hedefler })
+    if (!sonuc) return
+    const hatalar = sonuc.hatalar || []
+    if (sonuc.kopyalanan) showToast(`${onEk ? `${onEk} · ` : ''}${sonuc.kopyalanan} profile kopyalandı`, 'success')
+    if (hatalar.length) showToast(`${hatalar.length} profile kopyalanamadı: ${hataMesaji(hatalar[0])}`, 'warning')
+  }
+
+  const blokGuncelle = async (id, patch, basari, hedefler) => {
+    const sadeceAnahtar = !('content' in patch)
+    if (sadeceAnahtar) bloklariYerel((l) => l.map((k) => (k.id === id ? { ...k, ...patch } : k)))
+    const sonuc = await calistir('persona_block_update', { p_block_id: id, p_patch: patch }, hedefler?.length ? null : basari)
+    if (sonuc && hedefler?.length) await blokKopyala(id, hedefler, basari)
+    if (!sonuc || !sadeceAnahtar) editoruYenile()
+    return !!sonuc
+  }
+
+  const blokIslemleri = {
+    blokEkle: async ({ tur, content, visibility, hedefler, parent_id: ebeveyn }) => {
+      const basari = `${TUR[tur]?.ad || 'Blok'} eklendi`
+      const sonuc = await calistir('persona_block_add', { p_persona_id: persona.id, p_type: tur, p_content: content, p_visibility: visibility }, hedefler?.length ? null : basari)
+      if (!sonuc) return false
+      // Koleksiyon bağı eklemeden sonra ayrı yazılır (yalnız bağlantıda).
+      if (ebeveyn) await calistir('persona_block_update', { p_block_id: sonuc.id, p_patch: { parent_id: ebeveyn } })
+      if (hedefler?.length) await blokKopyala(sonuc.id, hedefler, basari)
+      editoruYenile()
+      return true
+    },
+    blokGuncelle,
+    blokSil: (kayit, sonra) => ctx.onayIste({
+      title: `${TUR[kayit.type]?.ad || 'Blok'} silinsin mi?`,
+      message: kayit.type === 'koleksiyon'
+        ? 'Koleksiyon bu profilden kaldırılır; içindeki bağlantılar silinmez, üst düzeye çıkar.'
+        : 'Yalnız bu profilden kaldırılır; başka profillere kopyaladıklarınız kalır.',
+      onConfirm: async () => {
+        const sonuc = await calistir('persona_block_delete', { p_block_id: kayit.id }, `${TUR[kayit.type]?.ad || 'Blok'} silindi`)
+        if (sonuc) { sonra?.(); editoruYenile() }
+      },
+    }),
+    blokTasi: async (id, yon) => {
+      const idler = (ed?.bloklar || []).map((k) => k.id)
+      const i = idler.indexOf(id)
+      const j = i + yon
+      if (i < 0 || j < 0 || j >= idler.length) return
+      ;[idler[i], idler[j]] = [idler[j], idler[i]]
+      bloklariYerel((l) => idler.map((x) => l.find((k) => k.id === x)).filter(Boolean))
+      const sonuc = await calistir('persona_block_reorder', { p_persona_id: persona.id, p_ids: idler })
+      if (!sonuc) editoruYenile()
+    },
+  }
+
   const blokAlanlari = (blok) => blok.alanKeys.map((k) => ed.fields.find((f) => f.key === k)).filter(Boolean)
 
   const islem = {
     alanAyarla,
     alanlarAyarla,
     personaGuncelle,
+    ...blokIslemleri,
     seviyeAyarla: async (blok, seviye) => {
       if (seviye === 'karisik') return
+      // Kullanıcı bloğu: herkese açık seçmek arşivden de çıkarır.
+      if (blok.tur === 'ozel') return blok.veri && blokGuncelle(blok.veri.id, seviye === 'public' ? { visibility: 'public', enabled: true } : { visibility: 'private' })
       if (blok.tur === 'alan') return alanlarAyarla(blok.alanKeys, seviye)
       return islem.anahtarDegistir(blok, seviye !== 'private')
     },
@@ -284,6 +359,8 @@ export default function Kartim({ ctx }) {
         return ok
       }
       if (blok.tur === 'odeme') return odemeAyarla(blok, acik)
+      // Anahtar = arşiv. Açmak bloğu kartta gösterir (herkese açık + etkin).
+      if (blok.tur === 'ozel') return blok.veri && blokGuncelle(blok.veri.id, acik ? { enabled: true, visibility: 'public' } : { enabled: false })
       if (blok.tur === 'kurum') return personaGuncelle({ show_organizations: acik })
       if (blok.tur === 'randevu') return randevuAyarla(acik)
       if (blok.tur === 'sosyal') {
@@ -468,7 +545,7 @@ export default function Kartim({ ctx }) {
           <div className="flex flex-col gap-3.5 min-w-0">
             <UstBolum key={persona.id} ctx={ctx} editor={ed} islem={islem} renk={renk} />
             <Bloklar
-              bloklar={listedekiler}
+              bloklar={satirlar}
               acikBlok={acikBlok}
               setAcikBlok={setAcikBlok}
               editor={ed}
@@ -477,6 +554,7 @@ export default function Kartim({ ctx }) {
               mesgul={mesgul}
               sosyalSinir={sosyalSinir}
               randevu={randevu}
+              ozelDuzen={{ profiller: personas, onTaslak: setBlokTaslak }}
               onBlokEkle={() => {
                 setBlokEkleAcik(true)
                 requestAnimationFrame(() => document.getElementById('kartim-blok-ekle-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
@@ -488,13 +566,21 @@ export default function Kartim({ ctx }) {
                 plan={planNotu}
                 onKapat={() => setBlokEkleAcik(false)}
                 onEkle={(k) => { setEklenenler((l) => [...l, k]); setAcikBlok(k) }}
+                onYeni={(tur) => setAcikBlok(`yeni-${tur}`)}
+                taslakTur={yeniTur}
+                ozelBloklar={ed.bloklar || []}
+                hesapSayilari={ed.hesap_sayilari}
+                kurallar={ed.blok_kurallari || { one_cikan: !!ed.one_cikan_acik }}
+                onYukselt={() => ctx.odemeyiAc?.('student', 'monthly')}
+                ozelSinir={ed.blok_sinir ?? null}
+                profilAdi={persona.name || persona.kind_label}
               />
             )}
           </div>
 
           <aside className="flex flex-col gap-3.5 lg:sticky lg:top-[84px]" aria-label="Canlı önizleme">
             <CanliOnizlemeKarti profile={profile} setProfile={setProfile} persona={persona} kitle={kitle} setKitle={setKitle} bildir={showToast} onKaydedildi={kaydedildi} />
-            <TelefonOnizleme editor={ed} profile={profile} persona={persona} kitle={kitle} renk={renk} randevu={randevu} orgCount={ctx.orgCount || 0} vurgulanan={acikBlok} sosyalGorunum={ed.persona?.social_layout} />
+            <TelefonOnizleme editor={ed} profile={profile} persona={persona} kitle={kitle} renk={renk} randevu={randevu} orgCount={ctx.orgCount || 0} vurgulanan={acikBlok} sosyalGorunum={ed.persona?.social_layout} ozelBloklar={ozelOnizleme} />
             <div className="flex gap-2">
               <Dugme tur="ikincil" ikon={QrCode} className="flex-1 h-9" onClick={() => ctx.bolumDegistir('paylasim')}>QR kodu</Dugme>
               <Dugme tur="ikincil" ikon={Palette} className="flex-1 h-9" aria-expanded={temaAcik} onClick={() => setTemaAcik((v) => !v)}>Kart teması</Dugme>

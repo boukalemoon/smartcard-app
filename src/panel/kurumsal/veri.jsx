@@ -78,11 +78,12 @@ export function kurumKisa(ad) {
   return (p.slice(0, 3).map((k) => k[0]).join('') || '?').toLocaleUpperCase('tr-TR')
 }
 
-// Dizin kararı sunucuyla aynı (get_public_org_members): STK türü +
-// allowPublicDirectory + memberVisibility = public. Listelenen: aktif üyeler.
+// Dizin kararı sunucuyla aynı (get_public_org_members): STK türü + STK Özel
+// paketi + allowPublicDirectory + memberVisibility = public. Listelenen:
+// daveti kabul etmiş aktif üyeler.
 export function dizinAcikMi(kurum) {
   const a = kurum?.settings || {}
-  return !!kurum?.is_stk && !!a.allowPublicDirectory && String(a.memberVisibility || '').toLowerCase() === 'public'
+  return !!kurum?.is_stk && kurum?.paket === 'stk' && !!a.allowPublicDirectory && String(a.memberVisibility || '').toLowerCase() === 'public'
 }
 
 // "4 gün", "bugün", "dün" — liste sağındaki kısa yaş
@@ -115,6 +116,8 @@ export const BASVURU_HATALARI = {
   zaten_sonuclandi: 'Bu başvuru zaten sonuçlandırılmış.',
   basvuru_bulunamadi: 'Başvuru bulunamadı.',
   gecersiz_karar: 'Geçersiz karar.',
+  eposta_dogrulanmadi: 'Şirket e-postası doğrulanmamış başvuru onaylanamaz; yalnız reddedilebilir.',
+  eposta_baska_hesapta: 'Bu şirket e-postası kurumda başka bir hesaba bağlı.',
 }
 
 export const KURUM_HATALARI = {

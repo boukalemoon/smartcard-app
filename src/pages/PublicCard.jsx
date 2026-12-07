@@ -15,6 +15,7 @@ import Baslik from '../site/kart/Baslik'
 import Randevu from '../site/kart/Randevu'
 import BilgiBirak from '../site/kart/BilgiBirak'
 import { Baglantilar, Dogrulama, Eylemler, GoogleYorum, Hizmetler, Iletisim, Katalog, Kurumlar, Odeme } from '../site/kart/Bloklar'
+import OzelBloklar from '../site/kart/OzelBloklar'
 import { DurumEkrani, Iskelet, KartAlti, Sutun } from '../site/kart/Kabuk'
 
 // Sayfa başlığı ve paylaşım önizleme etiketleri. SPA olduğu için yalnız
@@ -187,6 +188,8 @@ export default function PublicCard() {
 
         {bio}
         <Iletisim fields={fields} />
+        {/* Kart sahibinin bu profile eklediği bloklar (Bağlantı…). */}
+        <OzelBloklar bloklar={profile.bloklar} hedef={hedef} />
         {duzen === 'kurumsal' && randevu}
         <Baglantilar socialLinks={profile.social_links} whatsapp={fields.whatsapp} hedef={hedef} gorunum={profile.social_layout} />
         <Kurumlar organizations={profile.organizations} dogrulamalar={dogrulamalar} />

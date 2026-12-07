@@ -1,16 +1,21 @@
 // KURUM — Başvurular (tasarım: KurumBasvurular)
 //
+// STK: herkese açık form (STK Özel). Şirket: yalnız kurumun doğrulanmış alan
+// adındaki e-postaya giden kodla gelen başvurular (Kurumsal); sunucu
+// doğrulanmamış şirket başvurusunun onayını reddeder (approve_application).
+//
 // Başvuru formu bugün dört alan topluyor (ad, e-posta, telefon, mesaj);
 // ayrıntı panelinde yalnızca bunlar gösterilir. Tasarımdaki "yönetici notu"
 // ve "hoş geldin e-postası" için arka uç yok, bu yüzden konmadı.
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Inbox } from 'lucide-react'
+import { ArrowLeft, Inbox, ShieldCheck, ShieldAlert } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { Kart, Dugme, Rozet, Avatar, Segment, BosDurum, Yukleniyor } from '../ui'
 import { sayi, tarih, saat, birlestir } from '../bicim'
 import { useVeri, kurumAdresi, kisaAdres, kisaYas, gunOnce, basvuruSonuclandir } from './veri'
-import { SayfaBas, OnayPenceresi } from './ortak'
+import { SayfaBas, OnayPenceresi, PaketKilidi } from './ortak'
+import { bolumKilitli } from './paket'
 
 const DURUM = {
   pending: { ad: 'Bekliyor', ton: 'uyari' },
@@ -25,7 +30,7 @@ function zamanMetni(d) {
   return `${y === 'bugün' || y === 'dün' ? y : tarih(d)} ${saat(d)}`
 }
 
-export default function KurumBasvurular({ kurum, bildir, yenileKurumlar }) {
+export default function KurumBasvurular({ kurum, bildir, yenileKurumlar, bireyseleGec }) {
   const [arama, setArama] = useSearchParams()
   const [sekme, setSekme] = useState('pending')
   const [onay, setOnay] = useState(null)
@@ -98,23 +103,33 @@ export default function KurumBasvurular({ kurum, bildir, yenileKurumlar }) {
     onEvet: () => karar(b, 'rejected'),
   })
 
-  if (!kurum.is_stk) {
+  if (bolumKilitli(kurum, 'basvurular')) {
     return (
       <>
         <SayfaBas baslik="Başvurular" />
-        <Kart className="p-5"><BosDurum ikon={Inbox} baslik="Başvuru formu bu kurum türünde kapalı" aciklama="Herkese açık başvuru formu dernek, vakıf, topluluk ve sendika türündeki kurumlarda çalışır." /></Kart>
+        <PaketKilidi kurum={kurum} bolumAdi="Başvuru sistemi" bireyseleGec={bireyseleGec} />
       </>
     )
   }
 
+  const sirket = !kurum.is_stk
   const formAdresi = kisaAdres(kurumAdresi(kurum.id, 'apply'))
+  // Şirkette onay için başvurunun şirket e-postası doğrulanmış olmalı.
+  const onaylanabilir = (b) => !sirket || (!!b.kurum_eposta_dogrulandi_at && !!b.applicant_profile_id)
   const oncekiler = secili ? (hepsi || []).filter((b) => b.id !== secili.id && String(b.applicant_email || '').toLowerCase() === String(secili.applicant_email || '').toLowerCase()) : []
 
   return (
     <>
       <SayfaBas
         baslik="Başvurular"
-        alt={<>Form: <span className="break-all">{formAdresi}</span>{hepsi && ` · son 30 günde ${sayi(sayilar.son30)} başvuru, ${sayi(sayilar.onay30)} onay`}</>}
+        alt={<>
+          {/* Şirket başvuru sayfası (e-posta koduyla) alan adı doğrulama
+              ekranıyla birlikte açılıyor; o zamana kadar bağlantı gösterilmez. */}
+          {sirket
+            ? 'Başvurular yalnız kurumun doğrulanmış alan adındaki e-postaya giden kodla gelir'
+            : <>Form: <span className="break-all">{formAdresi}</span></>}
+          {hepsi && ` · son 30 günde ${sayi(sayilar.son30)} başvuru, ${sayi(sayilar.onay30)} onay`}
+        </>}
         sag={
           <Segment
             etiket="Başvuru durumu"
@@ -134,7 +149,11 @@ export default function KurumBasvurular({ kurum, bildir, yenileKurumlar }) {
           <BosDurum
             ikon={Inbox}
             baslik={aktifSekme === 'pending' ? 'Bekleyen başvuru yok' : aktifSekme === 'approved' ? 'Onaylanan başvuru yok' : 'Reddedilen başvuru yok'}
-            aciklama={aktifSekme === 'pending' ? 'Başvuru formu bağlantısını paylaştığınızda gelen başvurular burada sıraya girer.' : undefined}
+            aciklama={aktifSekme === 'pending'
+              ? (sirket
+                ? 'Çalışanlarınız başvuru sayfasında şirket e-postalarına gelen kodu girdiğinde başvuruları burada sıraya girer.'
+                : 'Başvuru formu bağlantısını paylaştığınızda gelen başvurular burada sıraya girer.')
+              : undefined}
           />
         </Kart>
       ) : (
@@ -182,7 +201,7 @@ export default function KurumBasvurular({ kurum, bildir, yenileKurumlar }) {
                   <div className="min-w-0">
                     <h2 id="bs-ad" className="font-baslik text-xl font-extrabold leading-tight">{secili.applicant_name}</h2>
                     <div className="text-[13px] text-metin-2">
-                      {[secili.applicant_email, `başvuru ${zamanMetni(secili.applied_at)}`, 'form üzerinden'].filter(Boolean).join(' · ')}
+                      {[secili.applicant_email, `başvuru ${zamanMetni(secili.applied_at)}`, secili.kurum_eposta_dogrulandi_at ? 'şirket e-postası koduyla' : 'form üzerinden'].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                 </div>
@@ -190,6 +209,9 @@ export default function KurumBasvurular({ kurum, bildir, yenileKurumlar }) {
               </div>
 
               <div className="flex gap-2 flex-wrap">
+                {secili.kurum_eposta_dogrulandi_at
+                  ? <Rozet ton="olumlu" ikon={ShieldCheck}>Şirket e-postası doğrulandı · {secili.dogrulanan_alan_adi}</Rozet>
+                  : sirket && <Rozet ton="tehlike" ikon={ShieldAlert}>Şirket e-postası doğrulanmadı</Rozet>}
                 {oncekiler.length === 0
                   ? <Rozet>Daha önce başvurmadı</Rozet>
                   : <Rozet ton="vurgu">Daha önce {sayi(oncekiler.length)} kez başvurdu</Rozet>}
@@ -208,14 +230,18 @@ export default function KurumBasvurular({ kurum, bildir, yenileKurumlar }) {
                   <div className="flex justify-between items-center gap-2.5 flex-wrap border-t border-cizgi/70 pt-4">
                     <div className="flex gap-2">
                       <Dugme tur="tehlike" onClick={() => reddet(secili)} disabled={islenen === secili.id}>Reddet…</Dugme>
-                      <Dugme as="a" href={`mailto:${secili.applicant_email}?subject=${encodeURIComponent(kurum.name + ' üyelik başvurunuz')}`}>Bilgi iste</Dugme>
+                      <Dugme as="a" href={`mailto:${secili.applicant_email}?subject=${encodeURIComponent(kurum.name + (sirket ? ' çalışan başvurunuz' : ' üyelik başvurunuz'))}`}>Bilgi iste</Dugme>
                     </div>
-                    <Dugme tur="ana" onClick={() => karar(secili, 'approved')} disabled={islenen === secili.id}>
-                      {islenen === secili.id ? 'İşleniyor…' : 'Onayla ve üye yap'}
+                    <Dugme tur="ana" onClick={() => karar(secili, 'approved')} disabled={islenen === secili.id || !onaylanabilir(secili)}>
+                      {islenen === secili.id ? 'İşleniyor…' : sirket ? 'Onayla ve çalışan yap' : 'Onayla ve üye yap'}
                     </Dugme>
                   </div>
                   <p className="text-xs text-metin-2">
-                    Onaylandığında {secili.applicant_name.split(' ')[0]} {kurum.name} üyesi olarak eklenir. Bu e-postayla doğrulanmış bir QRtım hesabı varsa üyelik o hesaba bağlanır; yoksa başvuru bilgileriyle üye kaydı açılır.
+                    {sirket
+                      ? (onaylanabilir(secili)
+                        ? `Onaylandığında ${secili.applicant_name.split(' ')[0]}, başvurduğu QRtım hesabıyla ${kurum.name} çalışanı olarak eklenir; şirket e-postası doğrulanmış olarak kaydedilir.`
+                        : 'Bu başvuru şirket e-postası koduyla gelmediği için onaylanamaz. Kişinin, başvuru sayfasından şirket e-postasıyla yeniden başvurması gerekir.')
+                      : `Onaylandığında ${secili.applicant_name.split(' ')[0]} ${kurum.name} üyesi olarak eklenir. Bu e-postayla doğrulanmış bir QRtım hesabı varsa üyelik o hesaba bağlanır; yoksa başvuru bilgileriyle üye kaydı açılır.`}
                   </p>
                 </>
               )}

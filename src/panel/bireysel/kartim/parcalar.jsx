@@ -100,9 +100,10 @@ export function Acilir({ acik, onKapat, children, className }) {
 // Görsel yükleme (ImageUpload.jsx'in mantığı, panel tasarımıyla).
 // Kova kuralı (yalnız JPG/PNG/WebP/GIF, 5 MB) sunucuda da uygulanıyor.
 const IZINLI = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-export function GorselYukle({ kova, mevcut, onYuklendi, onKaldir, etiket, maksMb = 2, bildir, kare }) {
+export function GorselYukle({ kova, mevcut, onYuklendi, onKaldir, etiket, maksMb = 2, bildir, kare, eskisiniSil = true, kimlik }) {
   const [yukleniyor, setYukleniyor] = useState(false)
-  const id = `gorsel-${kova}`
+  // Aynı kovayı kullanan iki yükleyici aynı sayfada olabilir (kapak + blok).
+  const id = kimlik || `gorsel-${kova}`
   const sec = async (e) => {
     const dosya = e.target.files?.[0]
     e.target.value = ''
@@ -118,7 +119,9 @@ export function GorselYukle({ kova, mevcut, onYuklendi, onKaldir, etiket, maksMb
       if (error) throw error
       const { data } = supabase.storage.from(kova).getPublicUrl(ad)
       await onYuklendi(data.publicUrl)
-      if (mevcut) {
+      // Blok görselleri kopyalanan profillerde ve kaydedilmemiş taslakta da
+      // kullanılır; orada eski dosya silinmez (eskisiniSil=false).
+      if (mevcut && eskisiniSil) {
         const { error: silHata } = await supabase.storage.from(kova).remove([mevcut.split('/').pop()])
         if (silHata) console.warn('Eski görsel silinemedi:', silHata.message)
       }

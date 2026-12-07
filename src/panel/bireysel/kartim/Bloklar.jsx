@@ -6,6 +6,7 @@ import { Kart, Anahtar, Dugme, Girdi, Secim, Rozet } from '../../ui'
 import { birlestir, tl } from '../../bicim'
 import { GorunurlukSecici, Yakinda, SosyalGorunumSecici } from './parcalar'
 import { SEVIYELER, alanDegeri, doluMu, ibanMaske, platformAdi, SOSYAL_PLATFORMLAR } from './yardim'
+import OzelBlokDuzenleyici from './OzelBlokDuzenleyici'
 
 const IKON_TON = {
   aksan: 'bg-aksan-acik text-aksan-koyu dark:text-aksan',
@@ -242,11 +243,11 @@ function GoogleDuzenle({ ctx, islem }) {
 }
 
 // ------------------------------------------------------------------ satır
-function BlokSatiri({ blok, acikMi, onDuzenle, editor, ctx, islem, mesgul, sosyalSinir, randevu }) {
+function BlokSatiri({ blok, acikMi, onDuzenle, editor, ctx, islem, mesgul, sosyalSinir, randevu, ozelDuzen }) {
   const Ikon = blok.ikon
   const alanlar = (blok.alanKeys || []).map((k) => editor.fields.find((f) => f.key === k)).filter(Boolean)
   const kapaliGorunum = !blok.acik && !blok.yakinda
-  const anahtarKapali = mesgul || blok.yakinda || (blok.tur === 'randevu' && !randevu) || (!blok.icerikVar && !blok.acik && blok.tur !== 'alan')
+  const anahtarKapali = mesgul || blok.yakinda || blok.yeni || (blok.tur === 'randevu' && !randevu) || (!blok.icerikVar && !blok.acik && blok.tur !== 'alan')
 
   return (
     <div className={birlestir('rounded-xl border bg-yuzey transition-shadow', acikMi ? 'border-aksan ring-[3px] ring-aksan/15' : 'border-cizgi')}>
@@ -265,7 +266,7 @@ function BlokSatiri({ blok, acikMi, onDuzenle, editor, ctx, islem, mesgul, sosya
             etiket={`${blok.ad} görünürlüğü`}
             deger={blok.seviye}
             ikiSeviye={blok.ikiSeviye}
-            disabled={mesgul || blok.yakinda || blok.sabitSeviye || (blok.tur !== 'alan' && !blok.icerikVar)}
+            disabled={mesgul || blok.yakinda || blok.yeni || blok.sabitSeviye || (blok.tur !== 'alan' && !blok.icerikVar)}
             onChange={(v) => islem.seviyeAyarla(blok, v)}
             className="flex-1 sm:flex-none sm:w-[150px]"
           />
@@ -288,6 +289,22 @@ function BlokSatiri({ blok, acikMi, onDuzenle, editor, ctx, islem, mesgul, sosya
           {blok.anahtar === 'google' && <GoogleDuzenle key={ctx.profile?.google_review_link || ''} ctx={ctx} islem={islem} />}
           {blok.tur === 'odeme' && <OdemeDuzenle blok={blok} ctx={ctx} islem={islem} />}
           {blok.tur === 'sosyal' && <SosyalDuzenle editor={editor} ctx={ctx} islem={islem} sinir={sosyalSinir} />}
+          {blok.tur === 'ozel' && (
+            <OzelBlokDuzenleyici
+              key={blok.anahtar}
+              blok={blok}
+              persona={editor.persona}
+              profiller={ozelDuzen?.profiller}
+              kurallar={editor.blok_kurallari || { one_cikan: !!editor.one_cikan_acik }}
+              koleksiyonlar={(editor.bloklar || []).filter((k) => k.type === 'koleksiyon')}
+              islem={islem}
+              ctx={ctx}
+              mesgul={mesgul}
+              onTaslak={ozelDuzen?.onTaslak}
+              onKapat={onDuzenle}
+              siraBilgisi={ozelDuzen?.sira?.[blok.veri?.id]}
+            />
+          )}
           {blok.tur === 'randevu' && (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-[13px] text-metin-2 max-w-md">Randevu süresi, çalışma saatleri ve onay biçimi Gelenler sayfasında ayarlanır. Randevu açıkken tüm profillerinizde görünür.</p>
@@ -300,8 +317,11 @@ function BlokSatiri({ blok, acikMi, onDuzenle, editor, ctx, islem, mesgul, sosya
   )
 }
 
-export default function Bloklar({ bloklar, acikBlok, setAcikBlok, editor, ctx, islem, mesgul, sosyalSinir, randevu, onBlokEkle }) {
+export default function Bloklar({ bloklar, acikBlok, setAcikBlok, editor, ctx, islem, mesgul, sosyalSinir, randevu, onBlokEkle, ozelDuzen }) {
   const acikSayisi = bloklar.filter((b) => b.acik).length
+  // Kullanıcı bloklarının ilk/son bilgisi: yukarı/aşağı taşı düğmeleri için.
+  const ozelIdler = (editor.bloklar || []).map((k) => k.id)
+  const sira = Object.fromEntries(ozelIdler.map((id, i) => [id, { ilk: i === 0, son: i === ozelIdler.length - 1 }]))
   return (
     <Kart className="p-5 flex flex-col gap-2.5" aria-labelledby="kartim-bloklar">
       <div className="flex justify-between items-center gap-2.5 flex-wrap">
@@ -322,6 +342,7 @@ export default function Bloklar({ bloklar, acikBlok, setAcikBlok, editor, ctx, i
           mesgul={mesgul}
           sosyalSinir={sosyalSinir}
           randevu={randevu}
+          ozelDuzen={b.tur === 'ozel' ? { ...ozelDuzen, sira } : undefined}
         />
       ))}
       <Dugme tur="ikincil" ikon={Plus} className="h-11 border-dashed" onClick={onBlokEkle}>Blok ekle</Dugme>

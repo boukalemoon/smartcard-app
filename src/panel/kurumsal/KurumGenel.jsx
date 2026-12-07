@@ -8,12 +8,17 @@ import { sayi, yuzde, goreli } from '../bicim'
 import {
   useVeri, rpc, kurumAdresi, kisaAdres, turAdi, dizinAcikMi, gunOnce, PLAN_AD, basvuruSonuclandir,
 } from './veri'
-import { KartBas, KurumLogo, DavetPenceresi } from './ortak'
+import { KartBas, KurumLogo, DavetPenceresi, PaketKilidi } from './ortak'
+import { paketi, bolumKilitli } from './paket'
 
 const ayBasi = () => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d }
 
 export default function KurumGenel({ kurum, bildir, bolumSec, yenileKurumlar, bireyseleGec }) {
   const yonetici = !!kurum.is_admin
+  // Başvuru ve dizin STK Özel paketinde (sunucu: org_paketi).
+  const stkPaket = paketi(kurum) === 'stk'
+  // Başvurular: STK'da STK Özel, şirkette Kurumsal (şirket e-postası koduyla).
+  const basvuruAcik = !bolumKilitli(kurum, 'basvurular')
   const [davetAcik, setDavetAcik] = useState(false)
   const [islenen, setIslenen] = useState(null)
 
@@ -23,8 +28,8 @@ export default function KurumGenel({ kurum, bildir, bolumSec, yenileKurumlar, bi
     const [uyeler, analiz, basvurular, plan, satir] = await Promise.all([
       rpc('org_member_list', { p_org_id: kurum.id }),
       yonetici ? rpc('org_member_analytics', { p_org_id: kurum.id, p_from: bas.toISOString(), p_to: new Date().toISOString() }) : [],
-      yonetici && kurum.is_stk
-        ? supabase.from('applications').select('id, applicant_name, applicant_email, applicant_phone, status, applied_at, reviewed_at')
+      yonetici && basvuruAcik
+        ? supabase.from('applications').select('id, applicant_name, applicant_email, applicant_phone, status, applied_at, reviewed_at, kurum_eposta_dogrulandi_at, applicant_profile_id')
           .eq('organization_id', kurum.id).order('applied_at', { ascending: false }).limit(100)
           .then(({ data, error }) => { if (error) throw error; return data || [] })
         : [],
@@ -33,7 +38,7 @@ export default function KurumGenel({ kurum, bildir, bolumSec, yenileKurumlar, bi
       supabase.from('organizations').select('city').eq('id', kurum.id).maybeSingle().then(({ data }) => data, () => null),
     ])
     return { uyeler: uyeler || [], analiz: analiz || [], basvurular, plan, sehir: satir?.city || null }
-  }, [kurum.id, kurum.is_stk, yonetici])
+  }, [kurum.id, basvuruAcik, yonetici])
   const { veri, yukleniyor, yenile } = useVeri(yukle)
 
   const ozet = useMemo(() => {
@@ -114,10 +119,10 @@ export default function KurumGenel({ kurum, bildir, bolumSec, yenileKurumlar, bi
         </div>
         {yonetici && (
           <div className="flex gap-2 flex-wrap">
-            {kurum.is_stk && dizinAcik && (
+            {stkPaket && dizinAcik && (
               <Dugme as="a" href={kurumAdresi(kurum.id, 'members')} target="_blank" rel="noopener noreferrer" ikon={ExternalLink}>Üye dizini</Dugme>
             )}
-            {kurum.is_stk && (
+            {stkPaket && (
               <Dugme as="a" href={kurumAdresi(kurum.id, 'apply')} target="_blank" rel="noopener noreferrer">Başvuru formu</Dugme>
             )}
             <Dugme tur="ana" onClick={() => setDavetAcik(true)}>Üye davet et</Dugme>
@@ -131,7 +136,7 @@ export default function KurumGenel({ kurum, bildir, bolumSec, yenileKurumlar, bi
           {yonetici ? (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               <Istatistik etiket="Toplam üye" deger={sayi(ozet.toplam)} alt={ozet.buAy ? `+${sayi(ozet.buAy)} bu ay` : 'Bu ay yeni üye yok'} altTon={ozet.buAy ? 'olumlu' : 'notr'} />
-              {kurum.is_stk ? (
+              {basvuruAcik ? (
                 <Istatistik
                   etiket="Bekleyen başvuru"
                   deger={sayi(ozet.bekleyen.length)}
@@ -165,13 +170,17 @@ export default function KurumGenel({ kurum, bildir, bolumSec, yenileKurumlar, bi
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-5 items-start">
             {/* Sol sütun */}
             <div className="flex flex-col gap-5 min-w-0">
-              {yonetici && kurum.is_stk && (
+              {yonetici && basvuruAcik && (
                 <Kart className="p-5 flex flex-col gap-3.5" aria-labelledby="kg-bas">
                   <KartBas id="kg-bas" sag={<button type="button" onClick={() => bolumSec('basvurular')} className="text-[13px] font-semibold text-aksan hover:underline">Tümü ({sayi(ozet.bekleyen.length)})</button>}>
                     Bekleyen başvurular
                   </KartBas>
                   {ozet.bekleyen.length === 0 ? (
-                    <p className="text-[13px] text-metin-2 py-2">Bekleyen başvuru yok. Başvuru formu bağlantısını paylaştığınızda gelen başvurular burada görünür.</p>
+                    <p className="text-[13px] text-metin-2 py-2">
+                      {kurum.is_stk
+                        ? 'Bekleyen başvuru yok. Başvuru formu bağlantısını paylaştığınızda gelen başvurular burada görünür.'
+                        : 'Bekleyen başvuru yok. Çalışanlarınız şirket e-postalarıyla başvurduğunda burada görünür.'}
+                    </p>
                   ) : (
                     <div className="flex flex-col">
                       {ozet.bekleyen.slice(0, 3).map((b) => (
@@ -183,7 +192,7 @@ export default function KurumGenel({ kurum, bildir, bolumSec, yenileKurumlar, bi
                           </div>
                           <div className="flex gap-1.5 ml-auto">
                             <Dugme boyut="k" onClick={() => bolumSec('basvurular', { basvuru: b.id })}>İncele</Dugme>
-                            <Dugme boyut="k" tur="ana" disabled={islenen === b.id} onClick={() => onayla(b)}>Onayla</Dugme>
+                            <Dugme boyut="k" tur="ana" disabled={islenen === b.id || (!kurum.is_stk && !b.kurum_eposta_dogrulandi_at)} onClick={() => onayla(b)}>Onayla</Dugme>
                           </div>
                         </div>
                       ))}
@@ -222,6 +231,8 @@ export default function KurumGenel({ kurum, bildir, bolumSec, yenileKurumlar, bi
                       Üye dizini ve başvuru formu dernek, vakıf, topluluk ve sendika türündeki kurumlarda açılır. Kurum türünü{' '}
                       <button type="button" className="font-semibold text-aksan hover:underline" onClick={() => bolumSec('profil')}>Kurum profili</button>’nden değiştirebilirsiniz.
                     </p>
+                  ) : !stkPaket ? (
+                    <PaketKilidi kurum={kurum} bolumAdi="Üye dizini ve başvuru formu" bireyseleGec={bireyseleGec} />
                   ) : (
                     <div className="flex flex-col gap-2.5">
                       <div className="border border-cizgi rounded-xl p-3 flex flex-col gap-1.5">

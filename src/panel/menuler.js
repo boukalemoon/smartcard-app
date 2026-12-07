@@ -1,6 +1,6 @@
 import {
   LayoutGrid, IdCard, Share2, BadgeCheck, Inbox, BarChart3, Wallet, Handshake, User,
-  Users, UserPlus, Building2, Settings, Nfc, CreditCard, FileText, Armchair,
+  Users, UserPlus, Building2, Settings, Nfc, CreditCard, FileText, KeyRound,
 } from 'lucide-react'
 
 // PANEL MENÜLERİ — üçü de burada.
@@ -42,7 +42,7 @@ const SIMGE = {
   uyeler: Users,
   basvurular: UserPlus,
   profil: Building2,
-  koltuk: Armchair,
+  koltuk: KeyRound,
   // yönetici
   platform: LayoutGrid,
   kullanicilar: Users,
@@ -82,21 +82,30 @@ export function bireyselMenu({ gelenSayisi = 0 } = {}) {
 // Kurumsal panel menüsü. Yönetici olunmayan kurumda yalnızca genel bakış ve
 // salt okunur üye listesi görünür — o durumda ortak kuyruk da yoktur, çünkü
 // ölçüm/partner/ayarlar yönetici işidir.
+// Kurumsal menü pakete göre (paket.js / sunucuda org_paketi):
+//   STK türü  → STK paneli: Üyeler, Başvurular (STK Özel'de açık)
+//   diğerleri → Kurumsal panel: Çalışanlar
+// Paket yoksa ücretli bölümler menüde paket adıyla görünür; sayfa kilit
+// kartı gösterir ("böyle bir şey yok" değil, "bu pakette var").
 export function kurumsalMenu(kurum) {
-  const m = [oge('genel', 'Genel bakış'), oge('uyeler', 'Üyeler')]
+  const stk = !!kurum?.is_stk
+  const paket = kurum?.paket || 'temel'
+  const m = [oge('genel', 'Genel bakış'), oge('uyeler', stk ? 'Üyeler' : 'Çalışanlar')]
   if (!kurum?.is_admin) return m
-  // Başvuru formu yalnızca STK türünde çalışır (get_public_organization).
-  if (kurum.is_stk) {
-    m.push(oge('basvurular', 'Başvurular', { sayi: Number(kurum.pending_applications) || 0 }))
-  }
+  // Başvuru: STK'da açık form (STK Özel), şirkette yalnız doğrulanmış alan
+  // adındaki e-postaya giden kodla (Kurumsal). Paket yoksa menüde paket adı.
+  const basvuruPaketi = stk ? 'stk' : 'kurumsal'
+  m.push(oge('basvurular', 'Başvurular', paket === basvuruPaketi
+    ? { sayi: Number(kurum.pending_applications) || 0 }
+    : { etiket: stk ? 'STK Özel' : 'Kurumsal' }))
   m.push(
     oge('profil', 'Kurum profili'),
-    // Koltuk: kotayı platform yöneticisi tanımlıyor, dağıtımı kurum yapıyor.
+    // Lisans: kotayı platform yöneticisi tanımlıyor, dağıtımı kurum yapıyor.
     // Kota yoksa sayfa yine açılıyor ve "teklif isteyin" diyor — menüden
     // gizlemek "böyle bir şey yok" izlenimi verirdi.
-    oge('koltuk', 'Koltuklar'),
+    oge('koltuk', 'Lisanslar'),
     // ---- ortak kuyruk: bireysel menüyle aynı sırada
-    oge('olcum', 'Ölçüm'),
+    oge('olcum', 'Ölçüm', paket === 'temel' ? { etiket: stk ? 'STK Özel' : 'Kurumsal' } : {}),
     oge('partner', 'Partner'),
     oge('ayarlar', 'Ayarlar'),
   )

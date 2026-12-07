@@ -6,9 +6,10 @@ import { supabase } from '../../lib/supabaseClient'
 import { Kart, Dugme, Girdi, Alan, Anahtar, Ilerleme, Yukleniyor } from '../ui'
 import { sayi } from '../bicim'
 import { useVeri, rpc, kurumAdresi, kisaAdres, TUR_AD, KURUM_HATALARI } from './veri'
-import { SayfaBas, KartBas, OnayPenceresi } from './ortak'
+import { SayfaBas, KartBas, OnayPenceresi, PaketKilidi } from './ortak'
+import { paketi } from './paket'
 
-export default function KurumAyarlari({ kurum, kurumlar, bildir, yenileKurumlar, onKurumSec }) {
+export default function KurumAyarlari({ kurum, kurumlar, bildir, yenileKurumlar, onKurumSec, bireyseleGec }) {
   const [onay, setOnay] = useState(null)
 
   // Ayarlar my_organizations'dan da geliyor ama yazmadan hemen önce taze
@@ -41,7 +42,9 @@ export default function KurumAyarlari({ kurum, kurumlar, bildir, yenileKurumlar,
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-5 items-start">
         <div className="flex flex-col gap-5 min-w-0">
-          {kurum.is_stk ? (
+          {kurum.is_stk && paketi(kurum) !== 'stk' ? (
+            <PaketKilidi kurum={kurum} bolumAdi="Üye dizini ve başvuru formu" bireyseleGec={bireyseleGec} />
+          ) : kurum.is_stk ? (
             yukleniyor && !satir ? <Yukleniyor /> : satir && (
               <PaylasimAyarlari key={satir.updated_at || satir.id} kurum={kurum} ayar={satir.settings || {}} bildir={bildir} sonra={() => { yenile(); yenileKurumlar() }} />
             )

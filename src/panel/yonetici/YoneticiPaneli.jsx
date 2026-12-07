@@ -28,7 +28,7 @@ const SAYFA = {
   abonelikler: { tur: 'subs', baslik: 'Abonelikler', alt: 'Kişi başına abonelik kaydı, dönemi ve bitiş tarihi.' },
   komisyonlar: { tur: 'comms', baslik: 'Komisyonlar', alt: 'Davet ödemelerinden doğan hakedişler.' },
   referanslar: { tur: 'refs', baslik: 'Referanslar', alt: 'Kim kimi davet etti, davet ödemeye dönüştü mü.' },
-  kurumlar: { tur: 'orgs', baslik: 'Kurumlar', alt: 'Platformdaki tüm kurumlar. Koltuk kotasını buradan tanımlayın; dağıtımı kurum kendi yapar.' },
+  kurumlar: { tur: 'orgs', baslik: 'Kurumlar', alt: 'Platformdaki tüm kurumlar. Lisans kotasını buradan tanımlayın; dağıtımı kurum kendi yapar.' },
 }
 const gecerliBolum = (b) => (b && (b === 'platform' || SAYFA[b]) ? b : 'platform')
 const BOS_FILTRE = { plan: 'hepsi', durum: 'hepsi' }
@@ -155,7 +155,7 @@ export default function YoneticiPaneli({ profile, session }) {
     veri,
     t,
     onAc: ac,
-    // Kurum satırındaki "Kota": koltuk kotası panelini açar.
+    // Kurum satırındaki "Kota": lisans kotası panelini açar.
     onKota: (orgId) => setSeciliKurum((veri.orgs || []).find((o) => o.id === orgId) || null),
   }
 

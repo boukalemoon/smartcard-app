@@ -138,9 +138,9 @@ export default function OrganizationManager({ profileId }) {
         return;
       }
 
-      const ad = data.ad || inviteEmail.trim();
-      // Üyelik artık kişinin onayıyla başlıyor; "eklendi" demek yanlış olurdu.
-      bildir(`${ad} kişisine davet gönderildi.\n\nKişi kendi panelinden kabul ettiğinde üye olacak.`);
+      // Sunucu, adresin kayıtlı olup olmadığını bilerek söylemez (B-20): aynı yanıt.
+      // Üyelik kişinin onayıyla başlar; "eklendi" demek yanlış olurdu.
+      bildir(`${inviteEmail.trim()} doğrulanmış bir QRtım hesabına aitse davet iletildi.\n\nKişi kendi panelinden kabul ettiğinde üye olacak.`);
 
       setInviteEmail('');
       loadMembers(selectedOrg.id);

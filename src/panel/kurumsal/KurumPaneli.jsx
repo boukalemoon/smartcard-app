@@ -102,7 +102,7 @@ export default function KurumPaneli({ profile, kullanici, hesapMenusu, onModDegi
     )
   }
 
-  const ortak = { kurum, profile, bildir, bolumSec, yenileKurumlar: yenile }
+  const ortak = { kurum, profile, bildir, bolumSec, yenileKurumlar: yenile, bireyseleGec }
   let sayfa
   if (bolum === 'uyeler') sayfa = <KurumUyeler key={kurum.id} {...ortak} />
   else if (bolum === 'basvurular') sayfa = <KurumBasvurular key={kurum.id} {...ortak} />

@@ -176,8 +176,8 @@ function Satirlar({ tur, satirlar, t, onAc, onKota }) {
         <Td>{kuran ? <Kisi ad={kuran.name} eposta={kuran.email} /> : <span className="text-metin-2">—</span>}</Td>
         <Td className="text-metin-2 whitespace-nowrap">{tarih(o.created_at)}</Td>
         <Td>
-          {/* Koltuk kotası: satın alınan adet ve kullanımı. Kota 0 ise kurum
-              koltuk dağıtamıyor. */}
+          {/* Lisans kotası: satın alınan adet ve kullanımı. Kota 0 ise kurum
+              lisans dağıtamıyor. */}
           {o.seat_quota > 0 ? (
             <span className="whitespace-nowrap">
               <b className="text-metin tabular-nums">{sayi(o.acik_koltuk ?? 0)}/{sayi(o.seat_quota)}</b>
@@ -186,7 +186,7 @@ function Satirlar({ tur, satirlar, t, onAc, onKota }) {
           ) : <span className="text-metin-2">—</span>}
         </Td>
         <Td className="text-right whitespace-nowrap">
-          <Dugme tur="sessiz" boyut="k" onClick={() => onKota(o.id)} aria-label={`${o.name} koltuk kotasını düzenle`}>Kota</Dugme>
+          <Dugme tur="sessiz" boyut="k" onClick={() => onKota(o.id)} aria-label={`${o.name} lisans kotasını düzenle`}>Kota</Dugme>
           <Dugme tur="sessiz" boyut="k" onClick={() => onAc(o.created_by)} disabled={!kuran} aria-label={`${kuran?.name || 'Kuran'} ayrıntılarını aç`}>Kuran</Dugme>
         </Td>
       </tr>
@@ -199,7 +199,7 @@ const BASLIKLAR = {
   subs: [['Kullanıcı'], ['Plan'], ['Dönem'], ['Durum'], ['NFC hakkı', true], ['Başlangıç'], ['Bitiş']],
   comms: [['Kişi'], ['Açıklama'], ['Tutar', true], ['Durum'], ['Tarih']],
   refs: [['Davet eden'], ['Davetli'], ['Kod'], ['Durum'], ['Komisyon', true], ['Tarih']],
-  orgs: [['Kurum'], ['Tür'], ['Üye', true], ['Kuran'], ['Kuruluş'], ['Koltuk']],
+  orgs: [['Kurum'], ['Tür'], ['Üye', true], ['Kuran'], ['Kuruluş'], ['Lisans']],
 }
 const BOS_METIN = {
   users: 'Kullanıcı bulunamadı', subs: 'Abonelik bulunamadı', comms: 'Komisyon bulunamadı',

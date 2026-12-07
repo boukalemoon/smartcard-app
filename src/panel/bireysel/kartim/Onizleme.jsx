@@ -1,7 +1,8 @@
 // Canlı önizleme: adres (kullanıcı adı burada düzenlenir), kitle seçimi ve
 // telefon çerçevesinde kartın o kitleye görünen hâli.
 import { useEffect, useState } from 'react'
-import { Copy, Check, Lock, Loader2, X, CalendarDays, Landmark, FileText, ShoppingBag, Star, Receipt, BadgeCheck } from 'lucide-react'
+import { Copy, Check, Lock, Loader2, X, CalendarDays, Landmark, FileText, ShoppingBag, Star, Receipt, BadgeCheck, Link2, MapPin, PlayCircle } from 'lucide-react'
+import { BUTON_EYLEMLERI, bloklariGrupla, konumMetni } from '../../../lib/ozelBloklar'
 import { supabase } from '../../../lib/supabaseClient'
 import { SITE_URL } from '../../../lib/siteUrl'
 import { Kart, Rozet } from '../../ui'
@@ -152,7 +153,95 @@ function Satir({ ikon: Ikon, ton = 'aksan', vurgulu, children }) {
   )
 }
 
-export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu, orgCount, vurgulanan, sosyalGorunum }) {
+// Kullanıcının eklediği bloklar, kartta çizildikleri biçimin küçük hâli.
+function OzelBlokOnizleme({ blok, vurgulu }) {
+  const c = blok.content || {}
+  const cerceve = birlestir('bg-yuzey border border-cizgi rounded-[10px] overflow-hidden', vurgulu && 'outline outline-2 outline-aksan outline-offset-1')
+  const halka = vurgulu && 'outline outline-2 outline-aksan outline-offset-2 rounded'
+  const tur = blok.type || 'baglanti'
+
+  if (tur === 'baslik') return <div className={birlestir('font-baslik text-[11px] font-bold tracking-[0.06em] uppercase text-metin-2 px-1 pt-1', halka)}>{c.text || 'Başlık'}</div>
+  if (tur === 'metin') return <p className={birlestir('text-[10.5px] text-metin-2 px-1 whitespace-pre-line line-clamp-4', halka)}>{c.text || 'Metin'}</p>
+  if (tur === 'ayrac') return c.style === 'bosluk' ? <div className={birlestir('h-2', halka)} /> : <hr className={birlestir('border-cizgi mx-1', halka)} />
+  if (tur === 'buton') {
+    const E = BUTON_EYLEMLERI[c.action]?.ikon || Link2
+    return (
+      <div className={birlestir('rounded-[10px] bg-aksan text-white px-2.5 py-[7px] flex items-center justify-center gap-1.5 text-[11px] font-semibold', vurgulu && 'outline outline-2 outline-aksan outline-offset-2')}>
+        <E size={11} aria-hidden="true" />{c.label || 'Buton'}
+      </div>
+    )
+  }
+  if (tur === 'video') {
+    return (
+      <div className={cerceve}>
+        <span className="flex w-full aspect-video items-center justify-center bg-lacivert-950/90 text-white"><PlayCircle size={22} aria-hidden="true" /></span>
+        {c.title && <div className="px-2.5 py-1.5 text-[11px] font-semibold truncate">{c.title}</div>}
+      </div>
+    )
+  }
+  if (tur === 'galeri') {
+    const g = c.images || []
+    return (
+      <div className={birlestir(cerceve, 'p-1.5 flex flex-col gap-1')}>
+        {c.title && <div className="text-[10.5px] font-semibold px-1">{c.title}</div>}
+        <div className="grid grid-cols-3 gap-1">
+          {g.slice(0, 3).map((x, i) => (
+            <span key={x.url} className="relative">
+              <img src={x.url} alt="" className="w-full aspect-square rounded-md object-cover" />
+              {i === 2 && g.length > 3 && <span className="absolute inset-0 rounded-md bg-black/50 text-white text-[10px] font-bold flex items-center justify-center">+{g.length - 3}</span>}
+            </span>
+          ))}
+          {!g.length && <span className="col-span-3 aspect-[3/1] rounded-md bg-yuzey-2" />}
+        </div>
+      </div>
+    )
+  }
+  if (tur === 'konum') {
+    return (
+      <div className={birlestir(cerceve, 'px-2.5 py-[7px] flex items-center gap-2')}>
+        <span className="w-5 h-5 rounded-md inline-flex items-center justify-center shrink-0 bg-aksan-acik text-aksan-koyu dark:text-aksan"><MapPin size={11} aria-hidden="true" /></span>
+        <span className="min-w-0">
+          <span className="block text-[11px] font-semibold truncate">{c.name || 'Konum'}</span>
+          <span className="block text-[10px] text-metin-2 truncate">{konumMetni(c)}</span>
+        </span>
+      </div>
+    )
+  }
+  if (tur === 'koleksiyon') {
+    return (
+      <div className={birlestir('flex flex-col gap-1.5 rounded-[12px] border border-dashed border-cizgi p-1.5', vurgulu && 'outline outline-2 outline-aksan outline-offset-1')}>
+        <div className="px-1">
+          <div className="text-[11px] font-bold">{c.title || 'Koleksiyon'}</div>
+          {c.description && <div className="text-[10px] text-metin-2 line-clamp-2">{c.description}</div>}
+        </div>
+        {(blok.cocuklar || []).map((k) => <OzelBlokOnizleme key={k.id} blok={k} vurgulu={blok.vurguluCocuk === k.id} />)}
+      </div>
+    )
+  }
+  if (c.layout === 'one_cikan') {
+    return (
+      <div className={cerceve}>
+        {c.image_url
+          ? <img src={c.image_url} alt="" className="w-full aspect-video object-cover" />
+          : <span className="block w-full aspect-video bg-yuzey-2" aria-hidden="true" />}
+        <div className="px-2.5 py-2">
+          <div className="text-[11px] font-semibold truncate">{c.title || 'Başlık'}</div>
+          {c.description && <div className="text-[10px] text-metin-2 line-clamp-2">{c.description}</div>}
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className={birlestir(cerceve, 'px-2.5 py-[7px] flex items-center gap-2 text-[11px] font-semibold')}>
+      {c.image_url
+        ? <img src={c.image_url} alt="" className="w-6 h-6 rounded-md object-cover shrink-0" />
+        : <span className="w-5 h-5 rounded-md inline-flex items-center justify-center shrink-0 bg-aksan-acik text-aksan-koyu dark:text-aksan"><Link2 size={11} aria-hidden="true" /></span>}
+      <span className="min-w-0 truncate">{c.title || 'Başlık'}</span>
+    </div>
+  )
+}
+
+export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu, orgCount, vurgulanan, sosyalGorunum, ozelBloklar = [] }) {
   const gorur = KITLELER.find((k) => k.deger === kitle)?.gorur || ['public']
   const alan = (k) => editor?.fields?.find((f) => f.key === k)
   const gorunur = (k) => {
@@ -175,6 +264,14 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
   const belgeler = gorunur('catalog_links') ? deger('catalog_links') || [] : []
   const hizmetler = gorunur('services') ? deger('services') || [] : []
   const bio = gorunur('bio') ? deger('bio') : null
+  // Seçili kitleye görünen, arşivde olmayan kullanıcı blokları.
+  // Kartta görünecek olanlar (sunucunun build_public_card kuralıyla aynı):
+  // açık + seçili kitleye görünür; gizli/arşivli koleksiyonun içi de gizli.
+  const gorunurMu = (k) => k.enabled !== false && gorur.includes(k.visibility || 'private')
+  const kimlik = Object.fromEntries(ozelBloklar.map((k) => [k.id, k]))
+  const vurguId = typeof vurgulanan === 'string' && vurgulanan.startsWith('yeni-') ? 'yeni' : String(vurgulanan || '').replace(/^ozel-/, '')
+  const ozel = bloklariGrupla(ozelBloklar.filter((k) => gorunurMu(k) && (!k.parent_id || (kimlik[k.parent_id] && gorunurMu(kimlik[k.parent_id])))))
+    .map((k) => (k.type === 'koleksiyon' ? { ...k, vurguluCocuk: vurguId } : k))
 
   return (
     <div className="bg-lacivert-950 rounded-[36px] p-2.5 shadow-lg dark:ring-1 dark:ring-cizgi" aria-label="Kart önizlemesi" role="img">
@@ -228,6 +325,11 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
           )}
 
           {bio && <p className={birlestir('text-[11px] text-metin-2 px-1 line-clamp-3', vurgulanan === 'hakkinda' && 'outline outline-2 outline-aksan outline-offset-2 rounded')}>{bio}</p>}
+
+          {/* Kartta İletişim'in hemen altında: önizlemede de burada. */}
+          {ozel.map((k) => (
+            <OzelBlokOnizleme key={k.id} blok={k} vurgulu={k.id === vurguId} />
+          ))}
 
           {randevu?.aktif && <Satir ikon={CalendarDays} vurgulu={vurgulanan === 'randevu'}>Randevu al · {randevu.slot_dakika || 30} dk</Satir>}
           {bankalar.length > 0 && <Satir ikon={Landmark} ton="vurgu" vurgulu={vurgulanan === 'odeme'}>IBAN · kopyala{bankalar.length > 1 ? ` (${bankalar.length})` : ''}</Satir>}

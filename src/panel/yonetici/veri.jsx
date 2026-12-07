@@ -94,7 +94,7 @@ async function getir() {
     supabase.from('org_seats').select('organization_id, profile_id, plan, expires_at')
       .is('revoked_at', null).gt('expires_at', new Date().toISOString()),
   ])
-  const adlar = ['kullanıcılar', 'abonelikler', 'komisyonlar', 'referanslar', 'kurumlar', 'fiyatlar', 'alan adları', 'platform sayıları', '2FA durumu', 'engelli hesaplar', 'koltuklar']
+  const adlar = ['kullanıcılar', 'abonelikler', 'komisyonlar', 'referanslar', 'kurumlar', 'fiyatlar', 'alan adları', 'platform sayıları', '2FA durumu', 'engelli hesaplar', 'lisanslar']
   const hatalar = sonuc.map((r, i) => (r.error ? adlar[i] : null)).filter(Boolean)
   const [u, s, c, r, o, f, d, p, m, e, ks] = sonuc.map((x) => x.data)
   // Kurum başına açık koltuk sayısı: tabloda "3/10" diye gösteriliyor.

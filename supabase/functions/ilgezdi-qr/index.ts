@@ -36,7 +36,11 @@ import { oturumKimligi, tazeMfaEksik } from "../_shared/mfa.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const STRICT = Deno.env.get("ILGEZDI_QR_STRICT") === "true";
+// B-03 (güvenlik raporu, 23.11): sıkı kip artık VARSAYILAN. Eski (sırsız,
+// sayı eşleştirmesiz) protokol yalnız ILGEZDI_QR_STRICT=false açıkça
+// yazılırsa kabul edilir. Ortam değişkeninin unutulması/silinmesi saldırıya
+// kapı açmasın (kapalı başarısız).
+const STRICT = Deno.env.get("ILGEZDI_QR_STRICT") !== "false";
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -307,10 +311,27 @@ Deno.serve(async (req: Request) => {
     // SAYI EŞLEŞTİRME (v2). Yanlış sayı oturumu YAKAR: tek deneme hakkı.
     const { data: bekleyen } = await admin
       .from("ilgezdi_qr_sessions")
-      .select("match_code")
+      .select("match_code, client_secret_hash, creator_net_hash, creator_ip_hash")
       .eq("session_token", session_token)
       .eq("status", "pending")
       .maybeSingle();
+
+    // ESKİ PROTOKOL (sırsız, sayısız; yalnız STRICT kapalıyken oluşabilir):
+    // B-03'teki uzaktan oltalamaya karşı onay, QR'ı üreten AĞDAN gelmeli.
+    // Eskiden yalnız uyarıydı; artık ret. (v2'de sayı eşleştirme var, ağ
+    // değişebilir: mobil veri. Orada uyarı olarak kalır.)
+    if (bekleyen && !bekleyen.client_secret_hash && !bekleyen.match_code) {
+      if (STRICT) return json({ error: "client_update_required" }, 400);
+      const ayniAg = bekleyen.creator_net_hash
+        ? esit(await sha256Hex(agOneki(ip)), bekleyen.creator_net_hash)
+        : bekleyen.creator_ip_hash
+        ? esit(await sha256Hex(ip), bekleyen.creator_ip_hash)
+        : false;
+      if (!ayniAg) {
+        await denetim("ilgezdi.qr_farkli_ag_reddedildi", user.id, {});
+        return json({ error: "different_network" }, 403);
+      }
+    }
     if (bekleyen?.match_code) {
       const secilen = Number(body.match_code);
       if (!Number.isInteger(secilen) || secilen !== bekleyen.match_code) {

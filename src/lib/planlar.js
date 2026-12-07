@@ -45,7 +45,7 @@ export const PLANLAR = [
     sinir: { profil: 2, sosyal: 3, kurum: 2 },
     dugme: 'Ücretsiz başla',
     maddeler: [
-      { metin: '2 profile kadar dijital kart' },
+      { metin: '2 profile kadar dijital kart · şirket bilgisi tek profilde' },
       { metin: '3 sosyal bağlantı · 2 kurum yönetimi' },
       { metin: 'Temel QR' },
       { metin: 'Yalnızca toplam görüntülenme; ayrıntılı veri yok', yok: true },
