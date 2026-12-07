@@ -8,12 +8,25 @@ const GIRDI = 'w-full h-12 rounded-xl border border-cizgi bg-yuzey px-4 text-[15
 const ETIKET = 'block text-[13px] font-semibold text-metin mb-1.5'
 const DUGME = 'inline-flex items-center justify-center gap-2 h-12 px-[22px] rounded-xl text-[15px] font-semibold border whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aksan disabled:opacity-45 disabled:cursor-not-allowed'
 
+// Sunucu hata kodları (submit_application) → kullanıcıya gösterilen metin.
+const HATALAR = {
+  gecersiz_ad: 'Ad soyad 1–100 karakter olmalı.',
+  gecersiz_eposta: 'Geçerli bir e-posta adresi girin.',
+  gecersiz_telefon: 'Telefon numarası yalnız rakam, boşluk, +, ( ) ve - içerebilir.',
+  mesaj_cok_uzun: 'Mesaj en fazla 2000 karakter olabilir.',
+  kurum_bulunamadi: 'Kurum bulunamadı.',
+  cok_fazla_deneme: 'Çok fazla deneme yapıldı. Lütfen bir saat sonra tekrar deneyin.',
+  kurum_dolu: 'Bu kurum bugün çok sayıda başvuru aldı. Lütfen yarın tekrar deneyin.',
+}
+
 export default function PublicApplicationForm({ organizationId, organizationName }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
-    message: ''
+    message: '',
+    // Gizli tuzak alanı: insanlar görmez, botlar doldurur (sunucu sessizce yok sayar).
+    website: '',
   })
   const [loading, setLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -31,21 +44,21 @@ export default function PublicApplicationForm({ organizationId, organizationName
       setLoading(true)
       setError(null)
 
-      const { error: submitError } = await supabase
-        .from('applications')
-        .insert({
-          organization_id: organizationId,
-          applicant_name: formData.name,
-          applicant_email: formData.email,
-          applicant_phone: formData.phone,
-          applicant_message: formData.message,
-          status: 'pending'
-        })
+      // Yazma yalnız sunucu fonksiyonundan: hız sınırı ve alan kuralları orada.
+      const { data, error: submitError } = await supabase.rpc('submit_application', {
+        p_org_id: organizationId,
+        p_name: formData.name,
+        p_email: formData.email,
+        p_phone: formData.phone || null,
+        p_message: formData.message || null,
+        p_tuzak: formData.website || null,
+      })
 
       if (submitError) throw submitError
+      if (!data?.ok) throw new Error(HATALAR[data?.hata] || 'Başvuru gönderilemedi. Lütfen tekrar deneyin.')
 
       setSubmitted(true)
-      setFormData({ name: '', email: '', phone: '', message: '' })
+      setFormData({ name: '', email: '', phone: '', message: '', website: '' })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -96,32 +109,36 @@ export default function PublicApplicationForm({ organizationId, organizationName
       )}
 
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-5">
+        <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+          <label htmlFor="basvuru-website">Web siteniz (boş bırakın)</label>
+          <input id="basvuru-website" type="text" tabIndex={-1} autoComplete="off" {...alan('website')} />
+        </div>
         <div className="grid sm:grid-cols-2 gap-5">
           <div>
             <label htmlFor="bs-ad" className={ETIKET}>
               Ad Soyad<span className="text-red-600 dark:text-red-400" aria-hidden="true"> *</span>
             </label>
-            <input id="bs-ad" type="text" autoComplete="name" {...alan('name')} className={GIRDI} placeholder="Ahmet Yılmaz" required />
+            <input id="bs-ad" type="text" autoComplete="name" {...alan('name')} maxLength={100} className={GIRDI} placeholder="Ahmet Yılmaz" required />
           </div>
 
           <div>
             <label htmlFor="bs-eposta" className={ETIKET}>
               E-posta<span className="text-red-600 dark:text-red-400" aria-hidden="true"> *</span>
             </label>
-            <input id="bs-eposta" type="email" autoComplete="email" {...alan('email')} className={GIRDI} placeholder="ahmet@email.com" required />
+            <input id="bs-eposta" type="email" autoComplete="email" {...alan('email')} maxLength={254} className={GIRDI} placeholder="ahmet@email.com" required />
           </div>
         </div>
 
         <div>
           <label htmlFor="bs-telefon" className={ETIKET}>Telefon</label>
-          <input id="bs-telefon" type="tel" autoComplete="tel" {...alan('phone')} className={GIRDI} placeholder="+90 555 123 4567" />
+          <input id="bs-telefon" type="tel" autoComplete="tel" {...alan('phone')} maxLength={30} className={GIRDI} placeholder="+90 555 123 4567" />
         </div>
 
         <div>
           <label htmlFor="bs-mesaj" className={ETIKET}>
             Mesajınız <span className="font-normal text-metin-2">(isteğe bağlı)</span>
           </label>
-          <textarea id="bs-mesaj" {...alan('message')} rows={4} className={birlestir(GIRDI, 'h-auto py-3 leading-relaxed')} placeholder="Neden üye olmak istiyorsunuz?" />
+          <textarea id="bs-mesaj" {...alan('message')} maxLength={2000} rows={4} className={birlestir(GIRDI, 'h-auto py-3 leading-relaxed')} placeholder="Neden üye olmak istiyorsunuz?" />
         </div>
 
         <button
