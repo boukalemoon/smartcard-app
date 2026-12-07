@@ -9,7 +9,7 @@
     "build": "vite build && node scripts/on-derle.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:sql": "node supabase/tests/mfa_kapisi.test.mjs"
+    "test:sql": "node supabase/tests/mfa_kapisi.test.mjs && node supabase/tests/nexus_ozet.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
