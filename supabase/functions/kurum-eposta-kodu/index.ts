@@ -14,9 +14,13 @@
 //
 // Ortam değişkenleri (Burak kendi makinesinden `supabase secrets set` ile
 // yazar; hiçbiri depoda ya da sohbette durmaz):
-//   M365_TENANT_ID, M365_CLIENT_ID, M365_CLIENT_SECRET — Entra uygulama
-//     kaydı (yalnız Mail.Send uygulama izni; Exchange'de yalnız gönderen
-//     posta kutusuyla sınırlı),
+//   M365_TENANT_ID, M365_CLIENT_ID — Entra uygulama kaydı. Entra'da API
+//     izni YOK; gönderim izni Exchange'de (RBAC for Applications) yalnız
+//     gönderen posta kutusuyla sınırlı.
+//   Kimlik bilgisi — SERTİFİKA (kiracı ilkesi gizli diziyi engelliyor ve
+//     daha güvenli): M365_SERTIFIKA_ANAHTARI (PKCS#8 DER, base64, tek satır),
+//     M365_SERTIFIKA_X5T (sertifikanın SHA-1 parmak izi, base64url).
+//     M365_CLIENT_SECRET yalnız gizli dizi kullanılan kiracılar için yedek.
 //   M365_GONDEREN — gönderen posta kutusu (ör. noreply@…).
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -41,23 +45,50 @@ const EPOSTA = /^[^@\s<>"(),;:]+@[^@\s<>"(),;:]+\.[^@\s<>"(),;:]+$/;
 const kacis = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
+const b64url = (b: ArrayBuffer | Uint8Array) =>
+  btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const metinB64 = (s: string) => b64url(new TextEncoder().encode(s));
+
+// Sertifikayla istemci onaylaması (RS256 JWT, x5t başlığı) — Entra'nın
+// "certificate credentials" biçimi. Özel anahtar yalnız Supabase sırrında.
+async function istemciOnaylamasi(tokenAdresi: string, istemci: string): Promise<string> {
+  const anahtarB64 = Deno.env.get("M365_SERTIFIKA_ANAHTARI");
+  const x5t = Deno.env.get("M365_SERTIFIKA_X5T");
+  if (!anahtarB64 || !x5t) throw new Error("m365_ayar_yok");
+  const der = Uint8Array.from(atob(anahtarB64), (c) => c.charCodeAt(0));
+  const anahtar = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const simdi = Math.floor(Date.now() / 1000);
+  const girdi = `${metinB64(JSON.stringify({ alg: "RS256", typ: "JWT", x5t }))}.${metinB64(JSON.stringify({
+    aud: tokenAdresi, iss: istemci, sub: istemci, jti: crypto.randomUUID(), nbf: simdi - 60, iat: simdi, exp: simdi + 600,
+  }))}`;
+  const imza = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", anahtar, new TextEncoder().encode(girdi));
+  return `${girdi}.${b64url(imza)}`;
+}
+
 // Uygulama belirteci (client credentials). Sıcak örnekte kısa süre önbellekte.
 let belirtec: { deger: string; bitis: number } | null = null;
 async function graphBelirteci(): Promise<string> {
   if (belirtec && belirtec.bitis > Date.now() + 60_000) return belirtec.deger;
   const tenant = Deno.env.get("M365_TENANT_ID");
   const istemci = Deno.env.get("M365_CLIENT_ID");
+  if (!tenant || !istemci) throw new Error("m365_ayar_yok");
+  const tokenAdresi = `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`;
+  const govde: Record<string, string> = {
+    client_id: istemci,
+    scope: "https://graph.microsoft.com/.default",
+    grant_type: "client_credentials",
+  };
   const sir = Deno.env.get("M365_CLIENT_SECRET");
-  if (!tenant || !istemci || !sir) throw new Error("m365_ayar_yok");
-  const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
+  if (sir) {
+    govde.client_secret = sir;
+  } else {
+    govde.client_assertion_type = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+    govde.client_assertion = await istemciOnaylamasi(tokenAdresi, istemci);
+  }
+  const res = await fetch(tokenAdresi, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: istemci,
-      client_secret: sir,
-      scope: "https://graph.microsoft.com/.default",
-      grant_type: "client_credentials",
-    }),
+    body: new URLSearchParams(govde),
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`m365_belirtec_${res.status}`);
