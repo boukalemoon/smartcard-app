@@ -13,6 +13,7 @@ import {
   platformBilgisi, rozetBilgisi, safeUrl, tarihKisa,
 } from './yardim'
 import { Blok, KopyalaDugmesi, Satir, SimgeKutu } from './parcalar'
+import { platformTonu, useKartTema } from './temaBaglami'
 
 // ---------------------------------------------------------------- eylemler
 export function Eylemler({ duzen, randevuVar, onRehber, onRandevu }) {
@@ -153,11 +154,13 @@ export function Iletisim({ fields }) {
 // uzayıp gitmesin diye seçenek olarak duruyor. Etiket GÖRÜNMEDİĞİ için
 // erişilebilir ad aria-label'a yazılıyor.
 function BaglantiIkonu({ link, hedef }) {
+  const { ikon } = useKartTema()
   const href = link.whatsapp ? link.url : safeUrl(link.url)
   if (!href) return null
   const b = platformBilgisi(link.platform)
   const Ikon = b.ikon
   const ad = link.etiket || b.ad
+  const ton = platformTonu(b.ton, ikon)
   return (
     <a
       href={href}
@@ -166,7 +169,7 @@ function BaglantiIkonu({ link, hedef }) {
       aria-label={ad}
       title={ad}
       onClick={link.whatsapp ? undefined : () => trackCardEvent('link_click', { ...hedef, meta: { link_id: link.id, label: ad, platform: link.platform } })}
-      className={birlestir('w-12 h-12 rounded-xl inline-flex items-center justify-center shrink-0 transition-opacity hover:opacity-80', b.ton, ODAK)}
+      className={birlestir('w-12 h-12 rounded-xl inline-flex items-center justify-center shrink-0 transition-opacity hover:opacity-80', ton, ODAK)}
     >
       <Ikon size={20} aria-hidden="true" />
     </a>
@@ -174,11 +177,13 @@ function BaglantiIkonu({ link, hedef }) {
 }
 
 function BaglantiKutusu({ link, hedef, genis }) {
+  const { ikon } = useKartTema()
   const href = link.whatsapp ? link.url : safeUrl(link.url)
   if (!href) return null
   const b = platformBilgisi(link.platform)
   const Ikon = b.ikon
   const ad = link.etiket || b.ad
+  const ton = platformTonu(b.ton, ikon)
   return (
     <a
       href={href}
@@ -190,7 +195,7 @@ function BaglantiKutusu({ link, hedef, genis }) {
         genis && 'col-span-2', ODAK,
       )}
     >
-      <span className={birlestir('w-[30px] h-[30px] rounded-lg inline-flex items-center justify-center shrink-0', b.ton)} aria-hidden="true">
+      <span className={birlestir('w-[30px] h-[30px] rounded-lg inline-flex items-center justify-center shrink-0', ton)} aria-hidden="true">
         <Ikon size={16} />
       </span>
       <span className="truncate">{ad}</span>

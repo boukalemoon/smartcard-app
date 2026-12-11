@@ -17,6 +17,9 @@ import BilgiBirak from '../site/kart/BilgiBirak'
 import { Baglantilar, Dogrulama, Eylemler, GoogleYorum, Hakkinda, Hizmetler, Iletisim, Katalog, Kurumlar, Odeme } from '../site/kart/Bloklar'
 import OzelBloklar from '../site/kart/OzelBloklar'
 import { DurumEkrani, Iskelet, KartAlti, Sutun } from '../site/kart/Kabuk'
+import { KartTemaBaglami } from '../site/kart/temaBaglami'
+import { temaDegiskenleri } from '../lib/kartTema'
+import { useTheme } from '../contexts/ThemeContext'
 
 // Sayfa başlığı ve paylaşım önizleme etiketleri. SPA olduğu için yalnız
 // betik çalıştıran tarayıcı/önizleyiciler görür; sayfadan çıkınca eski
@@ -46,6 +49,7 @@ export default function PublicCard() {
   const kaynak = kaynagiCoz(location.search, Boolean(code))
 
   const [deneme, setDeneme] = useState(0)
+  const ziyaretciKoyu = useTheme().theme === 'dark'
   // { anahtar, deneme, durum: 'tamam'|'yok'|'durdu'|'yogun', data }
   const [sonuc, setSonuc] = useState({ anahtar: null })
   const [randevuVar, setRandevuVar] = useState(false)
@@ -163,11 +167,16 @@ export default function PublicCard() {
   const dogrulamaGorunur = dogrulamaAcik ?? duzen === 'kurumsal'
   const paylasAdres = ozelAlan ? window.location.origin : `${SITE_URL}${profile.share_path || `/card/${profile.username}`}`
 
+  // Kart teması: zemin, vurgu, simge rengi, kapak karartması (kartTema.js).
+  const tema = temaDegiskenleri(profile.tema, ziyaretciKoyu)
+
   const randevu = <Randevu hedef={hedef} kartSahibi={profile.name} onDurum={setRandevuVar} />
 
   return (
-    <Sutun>
+    <KartTemaBaglami.Provider value={{ ikon: tema.ikon }}>
+    <Sutun className={tema.sinif} style={tema.stil}>
       <Baslik
+        karartma={tema.karartma}
         profile={profile}
         fields={fields}
         dogrulamalar={dogrulamalar}
@@ -203,5 +212,6 @@ export default function PublicCard() {
         <KartAlti kayitYolu={kayitYolu} disAdres={disAdres} />
       </main>
     </Sutun>
+    </KartTemaBaglami.Provider>
   )
 }

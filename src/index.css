@@ -5,7 +5,9 @@
 /* QRtım tasarım dili — renk değişkenleri (RGB üçlüsü; Tailwind opaklık için).
    Açık tema mevcut logodan: lacivert #162349, aksan mavisi #0A52B0, sıcak vurgu #C27A2C. */
 @layer base {
-  :root {
+  /* .tema-acik: kart sahibi "açık zemin" seçtiyse ziyaretçi koyu temada olsa da
+     kart açık çizilir (src/lib/kartTema.js). */
+  :root, .tema-acik {
     --renk-zemin: 244 246 250;      /* #F4F6FA */
     --renk-yuzey: 255 255 255;
     --renk-yuzey-2: 237 240 245;    /* #EDF0F5 */

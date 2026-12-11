@@ -4,10 +4,10 @@
 // ana profildeki kullanılır). "Bu profilde görünen ad" da profile özeldir.
 import { useState } from 'react'
 import { Kart, Avatar, Dugme, Girdi, Alan } from '../../ui'
-import { GorselYukle, GorunurlukSecici, RenkSecici, SeviyeRozeti } from './parcalar'
+import { GorselYukle, GorunurlukSecici, SeviyeRozeti } from './parcalar'
 import { alanDegeri, ortakSeviye } from './yardim'
 
-function Form({ ctx, editor, islem, renk, onBitti }) {
+function Form({ ctx, editor, islem, onBitti }) {
   const p = ctx.profile || {}
   const anaProfil = !!editor.persona?.is_primary
   // Form, bu profilde GÖRÜNEN değerle açılır (profile özel değer varsa o).
@@ -64,10 +64,8 @@ function Form({ ctx, editor, islem, renk, onBitti }) {
           onKaldir={anaProfil || ozelKapak ? () => islem.kapakKaydet(null) : undefined}
         />
       </div>
-      <div className="flex flex-col gap-2">
-        <span className="text-[13px] font-semibold">Tema rengi</span>
-        <RenkSecici deger={renk} onSec={islem.temaKaydet} />
-      </div>
+      {/* Renkler tek yerde: sağdaki "Kart teması" (bant, vurgu, simge, zemin, karartma). */}
+      <p className="text-xs text-metin-2">Renkler, simge rengi ve kapak karartması: önizlemenin altındaki <b>Kart teması</b>.</p>
       <div className="flex gap-2 justify-end">
         <Dugme tur="sessiz" onClick={onBitti}>Vazgeç</Dugme>
         <Dugme type="submit" tur="ana" disabled={kaydediliyor}>{kaydediliyor ? 'Kaydediliyor…' : 'Kaydet'}</Dugme>
@@ -104,7 +102,7 @@ export default function UstBolum({ ctx, editor, islem, renk }) {
         </div>
         <div className="flex gap-1.5 items-center text-xs text-metin-2">Ad, unvan, şirket: <SeviyeRozeti deger={seviye} /></div>
       </div>
-      {duzenle && <Form ctx={ctx} editor={editor} islem={islem} renk={renk} onBitti={() => setDuzenle(false)} />}
+      {duzenle && <Form ctx={ctx} editor={editor} islem={islem} onBitti={() => setDuzenle(false)} />}
     </Kart>
   )
 }

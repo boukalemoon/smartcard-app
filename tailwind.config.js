@@ -15,7 +15,8 @@ const lacivert = {
 const v = (ad) => `rgb(var(--renk-${ad}) / <alpha-value>)`
 
 export default {
-  darkMode: 'class',
+  // .dark içinde koyu; ama .tema-acik (kart sahibi açık zemin seçti) içinde değil.
+  darkMode: ['variant', '&:is(.dark *):not(:is(.tema-acik *))'],
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {

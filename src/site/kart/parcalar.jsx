@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { birlestir } from '../../panel/bicim'
 import { ODAK, panoyaKopyala } from './yardim'
+import { useKartTema } from './temaBaglami'
 
 
 // Bölüm kutusu: yüzey, ince çizgi, 16px köşe.
@@ -27,8 +28,9 @@ export function Blok({ baslik, baslikId, sag, className, children, ...p }) {
 
 // Simge kutusu (36px, ikinci yüzey).
 export function SimgeKutu({ ikon: Ikon, className, children }) {
+  const { ikon } = useKartTema()
   return (
-    <span className={birlestir('w-9 h-9 rounded-[10px] bg-yuzey-2 text-aksan inline-flex items-center justify-center shrink-0', className)} aria-hidden="true">
+    <span className={birlestir('w-9 h-9 rounded-[10px] bg-yuzey-2 inline-flex items-center justify-center shrink-0', ikon === 'tek' ? 'text-metin' : 'text-aksan', className)} aria-hidden="true">
       {Ikon ? <Ikon size={18} /> : children}
     </span>
   )

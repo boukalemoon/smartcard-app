@@ -9,6 +9,8 @@ import { Kart, Rozet } from '../../ui'
 import { basHarf, birlestir, tl } from '../../bicim'
 import { SekmeDugmesi } from './parcalar'
 import { KITLELER, alanDegeri, doluMu, platformAdi } from './yardim'
+import { temaDegiskenleri } from '../../../lib/kartTema'
+import { useTheme } from '../../../contexts/ThemeContext'
 
 const ALAN_ADRESI = SITE_URL.replace(/^https?:\/\/(www\.)?/, '')
 
@@ -241,8 +243,10 @@ function OzelBlokOnizleme({ blok, vurgulu }) {
   )
 }
 
-export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu, orgCount, vurgulanan, sosyalGorunum, ozelBloklar = [] }) {
+export function TelefonOnizleme({ editor, profile, persona, kitle, renk, tema, randevu, orgCount, vurgulanan, sosyalGorunum, ozelBloklar = [] }) {
   const gorur = KITLELER.find((k) => k.deger === kitle)?.gorur || ['public']
+  // Kart teması: kartla aynı değişkenler; "ziyaretçiye göre" panelin temasını izler.
+  const tv = temaDegiskenleri(tema, useTheme().theme === 'dark')
   const alan = (k) => editor?.fields?.find((f) => f.key === k)
   const gorunur = (k) => {
     const f = alan(k)
@@ -252,12 +256,16 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
   const x = editor?.persona || {}
   const ad = x.display_name || profile?.name || ''
   const avatar = x.avatar_url || profile?.avatar_url
+  // Profilin kendi kapağı, yoksa ana profilinki (kartla aynı).
+  const kapak = x.background_image_url || profile?.background_image_url
   // Kartın başlığıyla aynı: 1. satır unvan · departman, 2. satır şirket · şehir.
   const alt = [gorunur('title') && deger('title'), gorunur('department') && deger('department')].filter(Boolean).join(' · ')
   const alt2 = [gorunur('company') && deger('company'), gorunur('city') && deger('city')].filter(Boolean).join(' · ')
   // Hakkında bloğu: kariyer satırları + hakkımda metni (kartla aynı).
   const kariyer = [['title', 'Unvan'], ['company', 'Şirket / Kurum'], ['department', 'Departman']]
     .filter(([k]) => gorunur(k) && doluMu(deger(k)))
+  // Sosyal simge örneği: platform renkleri / tema rengi / tek renk.
+  const simgeRengi = (i) => (tv.ikon === 'tema' ? 'bg-aksan' : tv.ikon === 'tek' ? 'bg-metin-2' : i % 2 ? 'bg-vurgu' : 'bg-murekkep')
   const dogrulanan = (editor?.fields || []).find((f) => f.verified && gorunur(f.key))
 
   const iletisim = ['email', 'phone', 'whatsapp', 'website', 'city']
@@ -280,12 +288,12 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
 
   return (
     <div className="bg-lacivert-950 rounded-[36px] p-2.5 shadow-lg dark:ring-1 dark:ring-cizgi" aria-label="Kart önizlemesi" role="img">
-      <div className="bg-zemin rounded-[28px] overflow-hidden flex flex-col max-h-[640px] overflow-y-auto">
+      <div className={birlestir('bg-zemin text-metin rounded-[28px] overflow-hidden flex flex-col max-h-[640px] overflow-y-auto', tv.sinif)} style={tv.stil}>
         <div className="relative px-4 pt-[26px] pb-4 flex flex-col items-center gap-2 text-white text-center" style={{ background: renk }}>
-          {profile?.background_image_url && (
+          {kapak && (
             <>
-              <span className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${profile.background_image_url})` }} aria-hidden="true" />
-              <span className="absolute inset-0 bg-black/35" aria-hidden="true" />
+              <span className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(kapak)})` }} aria-hidden="true" />
+              {tv.karartma > 0 && <span className="absolute inset-0 bg-black" style={{ opacity: tv.karartma / 100 }} aria-hidden="true" />}
             </>
           )}
           {avatar ? (
@@ -309,7 +317,7 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
 
         <div className="p-3 flex flex-col gap-[7px]">
           <div className="grid grid-cols-2 gap-1.5">
-            <span className="bg-murekkep text-yuzey rounded-[9px] h-[34px] flex items-center justify-center text-[11px] font-semibold">Rehbere kaydet</span>
+            <span className="bg-murekkep text-yuzey dark:bg-aksan dark:text-zemin rounded-[9px] h-[34px] flex items-center justify-center text-[11px] font-semibold">Rehbere kaydet</span>
             <span className="bg-yuzey border border-cizgi rounded-[9px] h-[34px] flex items-center justify-center text-[11px] font-semibold text-metin-2">Cüzdana ekle</span>
           </div>
 
@@ -365,10 +373,10 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
               {linkler.map((l, i) => (
                 sosyalGorunum === 'ikon' ? (
                   <i key={l.id} title={platformAdi(l.platform)}
-                     className={birlestir('w-[30px] h-[30px] rounded-[9px] shrink-0 inline-block', i % 2 ? 'bg-vurgu' : 'bg-murekkep')} />
+                     className={birlestir('w-[30px] h-[30px] rounded-[9px] shrink-0 inline-block', simgeRengi(i))} />
                 ) : (
                   <span key={l.id} className="h-[30px] rounded-[9px] bg-yuzey border border-cizgi flex items-center px-2 gap-1.5 text-[10px] font-semibold min-w-0">
-                    <i className={birlestir('w-3.5 h-3.5 rounded shrink-0 inline-block', i % 2 ? 'bg-vurgu' : 'bg-murekkep')} aria-hidden="true" />
+                    <i className={birlestir('w-3.5 h-3.5 rounded shrink-0 inline-block', simgeRengi(i))} aria-hidden="true" />
                     <span className="truncate">{platformAdi(l.platform)}</span>
                   </span>
                 )

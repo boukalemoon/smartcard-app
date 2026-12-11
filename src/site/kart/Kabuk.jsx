@@ -7,9 +7,9 @@ import { birlestir } from '../../panel/bicim'
 import { BTN, BTN_ANA, BTN_IKINCIL, ODAK } from './yardim'
 import { QrMotif } from './parcalar'
 
-export function Sutun({ children, ...p }) {
+export function Sutun({ children, className, ...p }) {
   return (
-    <div className="min-h-screen bg-zemin sm:py-8" {...p}>
+    <div className={birlestir('min-h-screen bg-zemin text-metin sm:py-8', className)} {...p}>
       <div className="mx-auto w-full max-w-[440px] min-h-screen sm:min-h-0 bg-zemin sm:rounded-3xl sm:overflow-hidden sm:border sm:border-cizgi">
         {children}
       </div>

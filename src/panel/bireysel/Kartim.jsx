@@ -20,7 +20,7 @@ import UstBolum from './kartim/UstBolum'
 import Bloklar from './kartim/Bloklar'
 import BlokEkle from './kartim/BlokEkle'
 import { CanliOnizlemeKarti, TelefonOnizleme } from './kartim/Onizleme'
-import { RenkSecici } from './kartim/parcalar'
+import TemaPaneli from './kartim/TemaPaneli'
 
 // "Kaydedildi · 2 dk önce" — saat, render sırasında okunmasın diye dışarıdan gelir.
 function kacOnce(t, simdi) {
@@ -39,33 +39,6 @@ const URL_DUZELT = (u) => {
   return /^https?:\/\//i.test(t) ? t : `https://${t}`
 }
 
-// Kart teması: yalnız renk.
-//
-// Sosyal bağlantı görünümü BURADAN ÇIKARILDI (Burak, 19.10.2026): buraya
-// koyunca bulunamadı. Artık Bloklar → Sosyal bloğunun içinde, yani
-// bağlantıların düzenlendiği yerde. İki yerde birden durmuyor.
-function TemaPaneli({ renk, personaRengi, onSec, onKapat }) {
-  const [yalnizBu, setYalnizBu] = useState(!!personaRengi)
-  return (
-    <Kart className="p-4 flex flex-col gap-3" aria-labelledby="kartim-tema">
-      <div className="flex items-center justify-between">
-        <h2 id="kartim-tema" className="font-baslik text-[15px] font-bold">Kart teması</h2>
-        <Dugme tur="sessiz" boyut="k" onClick={onKapat}>Kapat</Dugme>
-      </div>
-      <RenkSecici deger={renk} onSec={(r) => onSec(r, yalnizBu)} />
-      <label className="flex items-center gap-2 text-[13px]">
-        <input type="checkbox" checked={yalnizBu} onChange={(e) => setYalnizBu(e.target.checked)} className="w-4 h-4 accent-aksan" />
-        Yalnız bu profilde kullan
-      </label>
-      {personaRengi && (
-        <button type="button" onClick={() => onSec(null, true)} className="self-start text-xs font-semibold text-aksan hover:underline">
-          Bu profilin özel rengini kaldır
-        </button>
-      )}
-    </Kart>
-  )
-}
-
 export default function Kartim({ ctx }) {
   const { profile, setProfile, showToast } = ctx
   const [personas, setPersonas] = useState(null)
@@ -81,6 +54,8 @@ export default function Kartim({ ctx }) {
   const [blokEkleAcik, setBlokEkleAcik] = useState(true)
   const [eklenenler, setEklenenler] = useState([])
   const [temaAcik, setTemaAcik] = useState(false)
+  // Tema panelindeki kaydedilmemiş seçim: önizleme bunu gösterir.
+  const [temaTaslak, setTemaTaslak] = useState(null)
   const [sonKayit, setSonKayit] = useState(null)
   const [simdi, setSimdi] = useState(() => Date.now())
   // Açık bağlantı düzenleyicisinin kaydedilmemiş hâli: önizleme bunu çizer.
@@ -503,14 +478,42 @@ export default function Kartim({ ctx }) {
     },
     // Sosyal görünüm HER ZAMAN profil başına: profil geneli karşılığı yok.
     sosyalGorunumKaydet: (g) => personaGuncelle({ social_layout: g }, 'Sosyal bağlantı görünümü kaydedildi'),
-    temaKaydet: async (r, yalnizBuProfil = !!ed?.persona?.theme_color) => {
-      if (yalnizBuProfil) return personaGuncelle({ theme_color: r || '' })
+    // Kart teması (11.12.2026). Ana profil: bant hesabın theme_color'ına,
+    // tema ana profilin kaydına yazılır; kendi teması olmayan profiller bunu
+    // kullanır. Diğer profil: ikisi de yalnız o profile yazılır.
+    temaKaydet: async ({ bant, tema }) => {
+      if (!persona.is_primary) return personaGuncelle({ theme_color: bant || '', tema }, 'Bu profilin teması kaydedildi')
       try {
-        await ctx.profilAlaniKaydet({ theme_color: r })
-        ctx.setThemeColor(r)
-        setProfile((p) => ({ ...p, theme_color: r }))
+        await ctx.profilAlaniKaydet({ theme_color: bant })
+        ctx.setThemeColor(bant)
+        setProfile((p) => ({ ...p, theme_color: bant }))
+      } catch (e) { showToast('Tema kaydedilemedi: ' + e.message, 'error'); return false }
+      return personaGuncelle({ theme_color: '', tema }, 'Tema kaydedildi')
+    },
+    anaTemaKullan: () => personaGuncelle({ theme_color: '', tema: null }, 'Ana profilin teması kullanılacak'),
+    temayiTumuneUygula: async ({ bant, tema }) => {
+      const ana = personas.find((x) => x.is_primary)
+      if (!ana) return false
+      setMesgul(true)
+      try {
+        await ctx.profilAlaniKaydet({ theme_color: bant })
+        ctx.setThemeColor(bant)
+        setProfile((p) => ({ ...p, theme_color: bant }))
+        for (const x of personas) {
+          const patch = x.is_primary ? { theme_color: '', tema } : { theme_color: '', tema: null }
+          const { data, error } = await supabase.rpc('persona_update', { p_persona_id: x.id, p_patch: patch })
+          if (error || data?.ok === false) throw new Error(error?.message || hataMesaji(data))
+        }
+        showToast('Tema tüm profillere uygulandı', 'success')
         kaydedildi()
-      } catch (e) { showToast('Tema kaydedilemedi: ' + e.message, 'error') }
+        return true
+      } catch (e) {
+        showToast('Tema uygulanamadı: ' + e.message, 'error')
+        return false
+      } finally {
+        setMesgul(false)
+        await listeyiYenile(); editoruYenile()
+      }
     },
     personaOlustur: async (params) => {
       const sonuc = await calistir('persona_create', params, 'Profil oluşturuldu')
@@ -549,7 +552,12 @@ export default function Kartim({ ctx }) {
   }
 
   const adres = persona.is_primary ? cardUrl(profile?.username) : personaUrl(persona.share_code)
-  const renk = ed?.persona?.theme_color || profile?.theme_color || ctx.themeColor || '#0A52B0'
+  const kayitliRenk = ed?.persona?.theme_color || profile?.theme_color || ctx.themeColor || '#0A52B0'
+  // Profilin kendi teması yoksa ana profilinki (sunucudaki kuralla aynı).
+  const anaTema = personas.find((x) => x.is_primary)?.tema || null
+  const kayitliTema = ed?.persona?.tema || (persona.is_primary ? null : anaTema)
+  const renk = temaTaslak?.bant || kayitliRenk
+  const kartTemasi = temaTaslak ? temaTaslak.tema : kayitliTema
   const kayitZamani = sonKayit || ed?.persona?.updated_at
   const plan = ctx.planBilgisi
   const planNotu = plan?.sinir
@@ -620,7 +628,7 @@ export default function Kartim({ ctx }) {
 
           <aside className="flex flex-col gap-3.5 lg:sticky lg:top-[84px]" aria-label="Canlı önizleme">
             <CanliOnizlemeKarti profile={profile} setProfile={setProfile} persona={persona} kitle={kitle} setKitle={setKitle} bildir={showToast} onKaydedildi={kaydedildi} />
-            <TelefonOnizleme editor={ed} profile={profile} persona={persona} kitle={kitle} renk={renk} randevu={randevu} orgCount={ctx.orgCount || 0} vurgulanan={acikBlok} sosyalGorunum={ed.persona?.social_layout} ozelBloklar={ozelOnizleme} />
+            <TelefonOnizleme editor={ed} profile={profile} persona={persona} kitle={kitle} renk={renk} tema={kartTemasi} randevu={randevu} orgCount={ctx.orgCount || 0} vurgulanan={acikBlok} sosyalGorunum={ed.persona?.social_layout} ozelBloklar={ozelOnizleme} />
             <div className="flex gap-2">
               <Dugme tur="ikincil" ikon={QrCode} className="flex-1 h-9" onClick={() => ctx.bolumDegistir('paylasim')}>QR kodu</Dugme>
               <Dugme tur="ikincil" ikon={Palette} className="flex-1 h-9" aria-expanded={temaAcik} onClick={() => setTemaAcik((v) => !v)}>Kart teması</Dugme>
@@ -628,9 +636,15 @@ export default function Kartim({ ctx }) {
             {temaAcik && (
               <TemaPaneli
                 key={persona.id}
-                renk={renk}
-                personaRengi={ed.persona?.theme_color || null}
-                onSec={(r, yalnizBu) => islem.temaKaydet(r, yalnizBu)}
+                anaProfil={!!persona.is_primary}
+                renk={kayitliRenk}
+                tema={kayitliTema}
+                ozelTema={!persona.is_primary && !!(ed.persona?.tema || ed.persona?.theme_color)}
+                mesgul={mesgul}
+                onTaslak={setTemaTaslak}
+                onKaydet={islem.temaKaydet}
+                onAnaTema={islem.anaTemaKullan}
+                onTumune={islem.temayiTumuneUygula}
                 onKapat={() => setTemaAcik(false)}
               />
             )}

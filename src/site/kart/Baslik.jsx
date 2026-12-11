@@ -111,7 +111,7 @@ function Avatar({ profile, kare }) {
   )
 }
 
-export default function Baslik({ profile, fields, dogrulamalar, duzen, dogrulamaAcik, onDogrulama, paylasAdres, anaAdres, hedef }) {
+export default function Baslik({ profile, fields, dogrulamalar, duzen, dogrulamaAcik, onDogrulama, paylasAdres, anaAdres, hedef, karartma = 45 }) {
   const tema = bantRengi(profile.theme_color)
   const arkaPlan = safeUrl(profile.background_image_url)
   // Arka plan görseli varsa üstüne koyu örtü gelir; yazı her durumda beyaz.
@@ -145,7 +145,8 @@ export default function Baslik({ profile, fields, dogrulamalar, duzen, dogrulama
       {arkaPlan && (
         <>
           <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(arkaPlan)})` }} aria-hidden="true" />
-          <div className="absolute inset-0 bg-black/45" aria-hidden="true" />
+          {/* Kapak üstü koyu örtü: kart temasında 0–60 arası ayarlanır. */}
+          {karartma > 0 && <div className="absolute inset-0 bg-black" style={{ opacity: karartma / 100 }} aria-hidden="true" />}
         </>
       )}
       <QrMotif className={birlestir('absolute -right-12 -top-12 w-[240px] h-[240px] opacity-[0.14]', acikBant ? 'text-lacivert-950' : 'text-white')} />
