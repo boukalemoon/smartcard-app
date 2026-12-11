@@ -1,6 +1,7 @@
 // Üst bölüm: kartın başı — ad, unvan, şirket, fotoğraf, kapak ve tema rengi.
-// Ad/unvan/şirket profilin temel bilgileridir (tüm profiller kullanır);
-// "bu profilde görünen ad" yalnız seçili profile özeldir.
+// Ad soyad tüm profillerde ortaktır. Unvan ve şirket PROFİL BAŞINADIR: ana
+// profil temel bilgiyi tutar; diğer profiller kendi değerini taşır (boşsa
+// ana profildeki kullanılır). "Bu profilde görünen ad" da profile özeldir.
 import { useState } from 'react'
 import { Kart, Avatar, Dugme, Girdi, Alan } from '../../ui'
 import { GorselYukle, GorunurlukSecici, RenkSecici, SeviyeRozeti } from './parcalar'
@@ -8,7 +9,13 @@ import { alanDegeri, ortakSeviye } from './yardim'
 
 function Form({ ctx, editor, islem, renk, onBitti }) {
   const p = ctx.profile || {}
-  const [d, setD] = useState({ name: p.name || '', title: p.title || '', company: p.company || '', gorunen: editor.persona?.display_name || '' })
+  const anaProfil = !!editor.persona?.is_primary
+  // Form, bu profilde GÖRÜNEN değerle açılır (profile özel değer varsa o).
+  const etkin = (k) => {
+    const v = alanDegeri(editor.fields.find((f) => f.key === k))
+    return typeof v === 'string' ? v : (p[k] || '')
+  }
+  const [d, setD] = useState({ name: p.name || '', title: etkin('title'), company: etkin('company'), gorunen: editor.persona?.display_name || '' })
   const [kaydediliyor, setKaydediliyor] = useState(false)
   const alanlar = ['title', 'company'].map((k) => editor.fields.find((f) => f.key === k)).filter(Boolean)
 
@@ -23,10 +30,16 @@ function Form({ ctx, editor, islem, renk, onBitti }) {
   return (
     <form onSubmit={kaydet} className="flex flex-col gap-4 border-t border-cizgi pt-4">
       <div className="grid sm:grid-cols-3 gap-3">
-        <Alan etiket="Ad soyad" id="ust-ad"><Girdi id="ust-ad" value={d.name} maxLength={100} onChange={(e) => setD({ ...d, name: e.target.value })} className="h-10 text-[14px]" /></Alan>
-        <Alan etiket="Unvan" id="ust-unvan"><Girdi id="ust-unvan" value={d.title} maxLength={100} onChange={(e) => setD({ ...d, title: e.target.value })} className="h-10 text-[14px]" /></Alan>
-        <Alan etiket="Şirket / kurum" id="ust-sirket"><Girdi id="ust-sirket" value={d.company} maxLength={100} onChange={(e) => setD({ ...d, company: e.target.value })} className="h-10 text-[14px]" /></Alan>
+        <Alan etiket="Ad soyad" id="ust-ad" ipucu="Tüm profillerde ortak"><Girdi id="ust-ad" value={d.name} maxLength={100} onChange={(e) => setD({ ...d, name: e.target.value })} className="h-10 text-[14px]" /></Alan>
+        <Alan etiket="Unvan" id="ust-unvan" ipucu={anaProfil ? 'Ana profil' : 'Yalnız bu profil'}><Girdi id="ust-unvan" value={d.title} maxLength={100} onChange={(e) => setD({ ...d, title: e.target.value })} className="h-10 text-[14px]" /></Alan>
+        <Alan etiket="Şirket / kurum" id="ust-sirket" ipucu={anaProfil ? 'Ana profil' : 'Yalnız bu profil'}><Girdi id="ust-sirket" value={d.company} maxLength={100} onChange={(e) => setD({ ...d, company: e.target.value })} className="h-10 text-[14px]" /></Alan>
       </div>
+      {!anaProfil && (
+        <p className="text-xs text-metin-2 -mt-2">
+          Unvan ve şirket bu profile özeldir; diğer profilleriniz değişmez. Boş bırakırsanız ana profildeki bilgi görünür.
+          Bu profilde hiç göstermemek için görünürlüğü “Gizli” yapın.
+        </p>
+      )}
       <div className="grid sm:grid-cols-[1fr_auto] gap-3 items-start">
         <Alan etiket="Bu profilde görünen ad" id="ust-gorunen" ipucu="Boş bırakırsanız ad soyadınız görünür. Yalnız bu profili etkiler.">
           <Girdi id="ust-gorunen" value={d.gorunen} maxLength={80} placeholder={d.name} onChange={(e) => setD({ ...d, gorunen: e.target.value })} className="h-10 text-[14px]" />

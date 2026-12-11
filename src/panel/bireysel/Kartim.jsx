@@ -444,13 +444,47 @@ export default function Kartim({ ctx }) {
         showToast(t ? 'Google yorum bağlantısı kaydedildi' : 'Bağlantı kaldırıldı', 'success')
       } catch (e) { showToast('Kaydedilemedi: ' + e.message, 'error') }
     },
+    // Ad soyad kişinin kendisidir: tüm profillerde ortak (profiles).
+    // Unvan ve şirket PROFİL BAŞINA (Burak, 11.12.2026): her profil ayrı bir
+    // firmayı temsil edebilir. Ana profil temel bilgiyi (profiles) yazar; diğer
+    // profiller kendi değerini persona_set_field ile tutar. Diğer profilde
+    // alan boşaltılır ya da ana profildekiyle aynı yazılırsa bu profile özel
+    // değer kaldırılır ve ana profildeki bilgi kullanılır.
     ustBilgiKaydet: async (d) => {
+      const anaProfil = !!persona?.is_primary
+      const alan = (k) => ed.fields.find((f) => f.key === k)
       try {
-        await ctx.temelBilgileriKaydet({ name: d.name, title: d.title, company: d.company, phone: profile.phone || '', bio: profile.bio || '' })
-        kaydedildi()
+        await ctx.temelBilgileriKaydet({
+          name: d.name,
+          title: anaProfil ? d.title : (profile.title || ''),
+          company: anaProfil ? d.company : (profile.company || ''),
+          phone: profile.phone || '', bio: profile.bio || '',
+        })
       } catch (e) { showToast(e.message, 'error'); return false }
+
+      for (const k of ['title', 'company']) {
+        const f = alan(k)
+        if (!f) continue
+        const yeni = String(d[k] || '').trim()
+        const ozel = doluMu(f.override_value) ? String(f.override_value).trim() : ''
+        // Ana profilde özel değer varsa temel bilgiyi gölgeler: kaldır.
+        // Diğer profilde: boş ya da ana bilgiyle aynıysa özel değer kalkar.
+        const ortak = anaProfil ? '' : yeni === String(profile[k] || '').trim() ? '' : yeni
+        if (ortak === ozel) continue
+        const { data, error } = await supabase.rpc('persona_set_field', {
+          p_persona_id: persona.id, p_field_key: k,
+          ...(ortak ? { p_value: ortak } : { p_clear_override: true }),
+        })
+        if (error || data?.ok === false) {
+          showToast(error ? 'Unvan / şirket kaydedilemedi' : hataMesaji(data), 'error')
+          editoruYenile()
+          return false
+        }
+      }
+      kaydedildi()
       if (d.gorunen.trim() !== (ed.persona?.display_name || '')) await personaGuncelle({ display_name: d.gorunen.trim() })
       editoruYenile()
+      listeyiYenile()
       showToast('Üst bölüm kaydedildi', 'success')
       return true
     },
