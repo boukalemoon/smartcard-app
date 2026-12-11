@@ -347,7 +347,7 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, tema, r
                   <b className="truncate">{String(deger(k))}</b>
                 </div>
               ))}
-              {bio && <p className={birlestir('text-metin-2 line-clamp-4 whitespace-pre-line', kariyer.length > 0 && 'pt-1.5 border-t border-cizgi')}>{bio}</p>}
+              {bio && <p className={birlestir('font-semibold text-metin line-clamp-4 whitespace-pre-line', kariyer.length > 0 && 'pt-1.5 border-t border-cizgi')}>{bio}</p>}
             </div>
           )}
 

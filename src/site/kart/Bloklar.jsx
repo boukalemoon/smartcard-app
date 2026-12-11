@@ -122,7 +122,7 @@ export function Hakkinda({ fields }) {
     <Blok baslik="Hakkında" baslikId="kart-hakkinda">
       {satirlar.map((s) => <Satir key={s.k} ikon={s.ikon} etiket={s.etiket} deger={fields[s.k]} />)}
       {fields.bio && (
-        <p className={birlestir('text-[14px] text-metin-2 whitespace-pre-line break-words', satirlar.length > 0 && 'pt-2.5 border-t border-cizgi')}>
+        <p className={birlestir('text-[14px] font-semibold text-metin whitespace-pre-line break-words', satirlar.length > 0 && 'pt-2.5 border-t border-cizgi')}>
           {fields.bio}
         </p>
       )}
