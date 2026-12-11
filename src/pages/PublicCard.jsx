@@ -14,7 +14,7 @@ import { vCardMetni } from '../site/kart/yardim'
 import Baslik from '../site/kart/Baslik'
 import Randevu from '../site/kart/Randevu'
 import BilgiBirak from '../site/kart/BilgiBirak'
-import { Baglantilar, Dogrulama, Eylemler, GoogleYorum, Hizmetler, Iletisim, Katalog, Kurumlar, Odeme } from '../site/kart/Bloklar'
+import { Baglantilar, Dogrulama, Eylemler, GoogleYorum, Hakkinda, Hizmetler, Iletisim, Katalog, Kurumlar, Odeme } from '../site/kart/Bloklar'
 import OzelBloklar from '../site/kart/OzelBloklar'
 import { DurumEkrani, Iskelet, KartAlti, Sutun } from '../site/kart/Kabuk'
 
@@ -164,7 +164,6 @@ export default function PublicCard() {
   const paylasAdres = ozelAlan ? window.location.origin : `${SITE_URL}${profile.share_path || `/card/${profile.username}`}`
 
   const randevu = <Randevu hedef={hedef} kartSahibi={profile.name} onDurum={setRandevuVar} />
-  const bio = fields.bio && <p className="text-[14px] text-metin-2 px-1 whitespace-pre-line">{fields.bio}</p>
 
   return (
     <Sutun>
@@ -186,8 +185,8 @@ export default function PublicCard() {
           <Dogrulama dogrulamalar={dogrulamalar} acik={dogrulamaGorunur} onToggle={() => setDogrulamaAcik(!dogrulamaGorunur)} />
         )}
 
-        {bio}
         <Iletisim fields={fields} />
+        <Hakkinda fields={fields} />
         {/* Kart sahibinin bu profile eklediği bloklar (Bağlantı…). */}
         <OzelBloklar bloklar={profile.bloklar} hedef={hedef} />
         {duzen === 'kurumsal' && randevu}

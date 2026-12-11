@@ -252,7 +252,12 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
   const x = editor?.persona || {}
   const ad = x.display_name || profile?.name || ''
   const avatar = x.avatar_url || profile?.avatar_url
-  const alt = [gorunur('title') && deger('title'), gorunur('company') && deger('company')].filter(Boolean).join(' · ')
+  // Kartın başlığıyla aynı: 1. satır unvan · departman, 2. satır şirket · şehir.
+  const alt = [gorunur('title') && deger('title'), gorunur('department') && deger('department')].filter(Boolean).join(' · ')
+  const alt2 = [gorunur('company') && deger('company'), gorunur('city') && deger('city')].filter(Boolean).join(' · ')
+  // Hakkında bloğu: kariyer satırları + hakkımda metni (kartla aynı).
+  const kariyer = [['title', 'Unvan'], ['company', 'Şirket / Kurum'], ['department', 'Departman']]
+    .filter(([k]) => gorunur(k) && doluMu(deger(k)))
   const dogrulanan = (editor?.fields || []).find((f) => f.verified && gorunur(f.key))
 
   const iletisim = ['email', 'phone', 'whatsapp', 'website', 'city']
@@ -293,6 +298,7 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
           <div className="relative">
             <div className="font-baslik font-bold text-base leading-tight">{ad || 'Adınız'}</div>
             {alt && <div className="text-[11px] text-white/80 mt-0.5">{alt}</div>}
+            {alt2 && <div className="text-[10px] text-white/70">{alt2}</div>}
           </div>
           {dogrulanan && (
             <span className="relative inline-flex items-center gap-1 bg-white/15 rounded-full px-[9px] py-[3px] text-[10px] font-semibold">
@@ -324,7 +330,18 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, randevu
             </div>
           )}
 
-          {bio && <p className={birlestir('text-[11px] text-metin-2 px-1 line-clamp-3', vurgulanan === 'hakkinda' && 'outline outline-2 outline-aksan outline-offset-2 rounded')}>{bio}</p>}
+          {(kariyer.length > 0 || bio) && (
+            <div className={birlestir('bg-yuzey border border-cizgi rounded-[10px] p-2.5 flex flex-col gap-1.5 text-[11px]', vurgulanan === 'hakkinda' && 'outline outline-2 outline-aksan outline-offset-1')}>
+              <span className="text-[9px] font-bold tracking-[0.06em] uppercase text-metin-2">Hakkında</span>
+              {kariyer.map(([k, etiket]) => (
+                <div key={k} className="flex justify-between gap-2 min-w-0">
+                  <span className="text-metin-2 shrink-0">{etiket}</span>
+                  <b className="truncate">{String(deger(k))}</b>
+                </div>
+              ))}
+              {bio && <p className={birlestir('text-metin-2 line-clamp-4 whitespace-pre-line', kariyer.length > 0 && 'pt-1.5 border-t border-cizgi')}>{bio}</p>}
+            </div>
+          )}
 
           {/* Kartta İletişim'in hemen altında: önizlemede de burada. */}
           {ozel.map((k) => (
