@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import {
   BadgeCheck, CalendarDays, Check, ChevronDown, ChevronUp, CreditCard, Download, ExternalLink, FileText,
-  Briefcase, Building2, Globe, Landmark, Mail, MapPin, Network, Phone, Star, UserPlus,
+  Globe, Landmark, Mail, MapPin, Phone, Star, UserPlus,
 } from 'lucide-react'
 import { basHarf, birlestir, tl } from '../../panel/bicim'
 import { trackCardEvent } from '../../utils/analyticsHelpers'
@@ -108,24 +108,13 @@ export function Dogrulama({ dogrulamalar, acik, onToggle }) {
 }
 
 // ---------------------------------------------------------------- hakkında
-// Hakkında · kariyer bloğu: unvan, şirket, departman ve hakkımda metni bir
-// arada (Burak, 11.12.2026: metin tek başına "arada" kalıyordu, kariyer
-// bilgileri görünmüyordu). Başlıktaki unvan/şirket kısa özettir; burada tamı.
+// Yalnız hakkımda metni. Unvan, şirket ve departman başlıkta (fotoğrafın
+// altında) görünür; burada tekrar yazılmaz (Burak, 11.12.2026: çift görünüyordu).
 export function Hakkinda({ fields }) {
-  const satirlar = [
-    { k: 'title', ikon: Briefcase, etiket: 'Unvan' },
-    { k: 'company', ikon: Building2, etiket: 'Şirket / Kurum' },
-    { k: 'department', ikon: Network, etiket: 'Departman' },
-  ].filter((s) => fields[s.k])
-  if (!satirlar.length && !fields.bio) return null
+  if (!fields.bio) return null
   return (
     <Blok baslik="Hakkında" baslikId="kart-hakkinda">
-      {satirlar.map((s) => <Satir key={s.k} ikon={s.ikon} etiket={s.etiket} deger={fields[s.k]} />)}
-      {fields.bio && (
-        <p className={birlestir('text-[14px] font-semibold text-metin whitespace-pre-line break-words', satirlar.length > 0 && 'pt-2.5 border-t border-cizgi')}>
-          {fields.bio}
-        </p>
-      )}
+      <p className="text-[14px] font-semibold text-metin whitespace-pre-line break-words">{fields.bio}</p>
     </Blok>
   )
 }

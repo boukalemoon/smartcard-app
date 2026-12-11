@@ -6,7 +6,7 @@
 // İstisna: kullanıcının eklediği bloklar (Bağlantı…) persona_blocks tablosunda
 // gerçek kayıttır ve yalnız persona_block_* RPC'leriyle yazılır.
 import {
-  User, Briefcase, CreditCard, CalendarDays, Landmark, Share2, FileText,
+  User, Briefcase, AlignLeft, CreditCard, CalendarDays, Landmark, Share2, FileText,
   ShoppingBag, Star, Receipt, BadgeCheck,
 } from 'lucide-react'
 import { TUR, blokAdi, blokOzeti } from '../../../lib/ozelBloklar'
@@ -202,8 +202,13 @@ export function bloklariHesapla({ editor, profile, randevu, orgCount, sosyalSini
   const b = [
     alanBlok('iletisim', 'İletişim · rehbere kaydet', User, ['email', 'phone', 'whatsapp', 'website', 'city'],
       iletisimAdlari.length ? `${iletisimAdlari.join(', ')} · vCard indirme` : 'Telefon, e-posta, web · henüz bilgi yok', { cekirdek: true }),
-    alanBlok('hakkinda', 'Hakkında · kariyer', Briefcase, ['title', 'company', 'department', 'bio'],
-      [alanDegeri(alan('title')), alanDegeri(alan('company')), alanDegeri(alan('department'))].filter(doluMu).join(' · ') || 'Unvan, şirket, hakkımda', { cekirdek: true }),
+    // Unvan/şirket/departman kartın BAŞLIĞINDA (fotoğrafın altında) görünür;
+    // Hakkında yalnız hakkımda metnidir. Ayrı bloklar (Burak, 11.12.2026):
+    // Hakkında'yı gizlemek unvanı da gizliyordu, açınca unvan iki kez çıkıyordu.
+    alanBlok('kariyer', 'Unvan · şirket', Briefcase, ['title', 'company', 'department'],
+      [alanDegeri(alan('title')), alanDegeri(alan('company')), alanDegeri(alan('department'))].filter(doluMu).join(' · ') || 'Fotoğrafın altında görünür · unvan, şirket, departman', { cekirdek: true }),
+    alanBlok('hakkinda', 'Hakkında', AlignLeft, ['bio'],
+      doluMu(alanDegeri(alan('bio'))) ? String(alanDegeri(alan('bio'))).slice(0, 80) : 'Kısa tanıtım metni · kartta ayrı blok', { cekirdek: true }),
     {
       anahtar: 'cuzdan', ad: 'Cüzdana ekle', ikon: CreditCard, tur: 'yakinda', yakinda: true, cekirdek: true,
       seviye: 'public', acik: false, icerikVar: true, ikonTon: 'notr',

@@ -261,9 +261,6 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, tema, r
   // Kartın başlığıyla aynı: 1. satır unvan · departman, 2. satır şirket · şehir.
   const alt = [gorunur('title') && deger('title'), gorunur('department') && deger('department')].filter(Boolean).join(' · ')
   const alt2 = [gorunur('company') && deger('company'), gorunur('city') && deger('city')].filter(Boolean).join(' · ')
-  // Hakkında bloğu: kariyer satırları + hakkımda metni (kartla aynı).
-  const kariyer = [['title', 'Unvan'], ['company', 'Şirket / Kurum'], ['department', 'Departman']]
-    .filter(([k]) => gorunur(k) && doluMu(deger(k)))
   // Sosyal simge örneği: platform renkleri / tema rengi / tek renk.
   const simgeRengi = (i) => (tv.ikon === 'tema' ? 'bg-aksan' : tv.ikon === 'tek' ? 'bg-metin-2' : tv.ikon === 'ozel' ? 'bg-[rgb(var(--renk-simge))]' : i % 2 ? 'bg-vurgu' : 'bg-murekkep')
   const dogrulanan = (editor?.fields || []).find((f) => f.verified && gorunur(f.key))
@@ -303,7 +300,7 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, tema, r
               {basHarf(ad)}
             </span>
           )}
-          <div className="relative">
+          <div className={birlestir('relative rounded', vurgulanan === 'kariyer' && 'outline outline-2 outline-white/80 outline-offset-2')}>
             <div className="font-baslik font-bold text-base leading-tight">{ad || 'Adınız'}</div>
             {alt && <div className="text-[11px] text-white/80 mt-0.5">{alt}</div>}
             {alt2 && <div className="text-[10px] text-white/70">{alt2}</div>}
@@ -338,16 +335,10 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, tema, r
             </div>
           )}
 
-          {(kariyer.length > 0 || bio) && (
+          {bio && (
             <div className={birlestir('bg-yuzey border border-cizgi rounded-[10px] p-2.5 flex flex-col gap-1.5 text-[11px]', vurgulanan === 'hakkinda' && 'outline outline-2 outline-aksan outline-offset-1')}>
               <span className="text-[9px] font-bold tracking-[0.06em] uppercase text-metin-2">Hakkında</span>
-              {kariyer.map(([k, etiket]) => (
-                <div key={k} className="flex justify-between gap-2 min-w-0">
-                  <span className="text-metin-2 shrink-0">{etiket}</span>
-                  <b className="truncate">{String(deger(k))}</b>
-                </div>
-              ))}
-              {bio && <p className={birlestir('font-semibold text-metin line-clamp-4 whitespace-pre-line', kariyer.length > 0 && 'pt-1.5 border-t border-cizgi')}>{bio}</p>}
+              <p className="font-semibold text-metin line-clamp-4 whitespace-pre-line">{bio}</p>
             </div>
           )}
 
