@@ -1,9 +1,9 @@
 // KURUM — Üyeler (tasarım: KurumUyeler)
 import { useCallback, useMemo, useState } from 'react'
-import { Download, Plus, Search } from 'lucide-react'
+import { BadgeCheck, Download, Plus, Search } from 'lucide-react'
 import { useAdimAtlama } from '../../hooks/useAdimAtlama'
 import { exportToCSV } from '../../utils/exportHelpers'
-import { Kart, Dugme, Avatar, Secim, BosDurum, Yukleniyor } from '../ui'
+import { Kart, Dugme, Avatar, Secim, BosDurum, Yukleniyor, Rozet } from '../ui'
 import { sayi, tarih, birlestir } from '../bicim'
 import { useVeri, rpc, gunOnce, dizinAcikMi, uyeIslemleri } from './veri'
 import { SayfaBas, Filtre, RolRozeti, DurumRozeti, Sayfalama, DavetPenceresi, OnayPenceresi, UyeDetayi, Pencere } from './ortak'
@@ -25,13 +25,16 @@ export default function KurumUyeler({ kurum, bildir, yenileKurumlar }) {
 
   // Liste + son 30 günün görüntülenmesi (yalnızca yöneticiye döner).
   const yukle = useCallback(async () => {
-    const [uyeler, analiz] = await Promise.all([
+    const [uyeler, analiz, dogrulama] = await Promise.all([
       rpc('org_member_list', { p_org_id: kurum.id }),
       yonetici ? rpc('org_member_analytics', { p_org_id: kurum.id, p_from: gunOnce(29).toISOString(), p_to: new Date().toISOString() }) : [],
+      // Şirkette: çalışanın şirket e-postası doğrulaması (yalnız yöneticiye döner).
+      yonetici && !kurum.is_stk ? rpc('org_calisan_dogrulamalari', { p_org_id: kurum.id }).catch(() => []) : [],
     ])
     const gor = new Map((analiz || []).map((a) => [a.member_id, Number(a.profile_views || 0)]))
-    return (uyeler || []).map((u) => ({ ...u, gor30: u.profile_id && gor.has(u.id) ? gor.get(u.id) : null }))
-  }, [kurum.id, yonetici])
+    const dog = new Map((dogrulama || []).filter((d) => d.dogrulandi_at).map((d) => [d.member_id, d]))
+    return (uyeler || []).map((u) => ({ ...u, gor30: u.profile_id && gor.has(u.id) ? gor.get(u.id) : null, eposta: dog.get(u.id) || null }))
+  }, [kurum.id, yonetici, kurum.is_stk])
   const { veri: uyeler, yukleniyor, yenile } = useVeri(yukle)
 
   const dizinAcik = dizinAcikMi(kurum)
@@ -195,6 +198,7 @@ export default function KurumUyeler({ kurum, bildir, yenileKurumlar }) {
                   <UTh>Rol</UTh>
                   <UTh>Durum</UTh>
                   {kurum.is_stk && <UTh>Dizin</UTh>}
+                  {yonetici && !kurum.is_stk && <UTh>Şirket e-postası</UTh>}
                   <UTh>Katılım</UTh>
                   {yonetici && <UTh sag>Görüntülenme · 30g</UTh>}
                   <UTh><span className="sr-only">İşlem</span></UTh>
@@ -226,6 +230,15 @@ export default function KurumUyeler({ kurum, bildir, yenileKurumlar }) {
                         {dizinde(u)
                           ? <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Görünür</span>
                           : <span className="text-xs font-semibold text-metin-2">Gizli</span>}
+                      </UTd>
+                    )}
+                    {yonetici && !kurum.is_stk && (
+                      <UTd>
+                        {u.status === 'invited' ? <span className="text-metin-2">—</span>
+                          : !u.eposta ? <span className="text-xs text-metin-2">Doğrulanmadı</span>
+                          : u.eposta.gecerli
+                            ? <span title={u.eposta.kurum_eposta}><Rozet ton="olumlu" ikon={BadgeCheck}>Doğrulandı</Rozet></span>
+                            : <span title={`${u.eposta.kurum_eposta} · alan adı doğrulaması geçerli değil`}><Rozet ton="uyari">Geçersiz</Rozet></span>}
                       </UTd>
                     )}
                     <UTd className="text-metin-2 whitespace-nowrap">{u.status === 'invited' ? '—' : tarih(u.accepted_at || u.joined_at)}</UTd>

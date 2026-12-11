@@ -8,6 +8,7 @@ import { sayi } from '../bicim'
 import { useVeri, rpc, kurumAdresi, kisaAdres, TUR_AD, KURUM_HATALARI } from './veri'
 import { SayfaBas, KartBas, OnayPenceresi, PaketKilidi } from './ortak'
 import { paketi } from './paket'
+import KurumAlanAdlari from './KurumAlanAdlari'
 
 export default function KurumAyarlari({ kurum, kurumlar, bildir, yenileKurumlar, onKurumSec, bireyseleGec }) {
   const [onay, setOnay] = useState(null)
@@ -56,6 +57,8 @@ export default function KurumAyarlari({ kurum, kurumlar, bildir, yenileKurumlar,
               </p>
             </Kart>
           )}
+
+          <KurumAlanAdlari kurum={kurum} bildir={bildir} />
 
           <Kart vurgu="tehlike" className="p-5 flex flex-col gap-3" aria-labelledby="ka-sil">
             <KartBas id="ka-sil">Kurumu sil</KartBas>

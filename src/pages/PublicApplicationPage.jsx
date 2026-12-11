@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { Users } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import PublicApplicationForm from '../components/PublicApplicationForm'
+import KurumsalEpostaBasvurusu from '../components/KurumsalEpostaBasvurusu'
+import { donusTemizle } from '../lib/donusYolu'
 import SiteKabugu from '../site/SiteKabugu'
 import { KurumBasligi, KurumBulunamadi, KurumYukleniyor } from '../site/sayfalar/KurumBasligi'
 import { dugme, KAP, UST_ETIKET } from '../site/sayfalar/siniflar'
@@ -13,6 +15,12 @@ const ADIMLAR = [
   ['Yönetici inceler', 'Başvurunuz organizasyon yöneticisine iletilir.'],
   ['Üyeliğiniz tanımlanır', 'Onaylandığında üyeliğiniz QRtım hesabınıza tanımlanır.'],
 ]
+// Şirket (Kurumsal paket): başvuru şirket e-postasına giden kodla.
+const ADIMLAR_SIRKET = [
+  ['Giriş yapın', 'Başvuru QRtım hesabınıza bağlanır.'],
+  ['Şirket e-postanızı doğrulayın', 'Şirket e-postanıza gelen 6 haneli kodu girin.'],
+  ['Yönetici onaylar', 'Onaylandığında kartınızda doğrulanmış kurum rozeti görünür.'],
+]
 
 export default function PublicApplicationPage() {
   const { orgSlug } = useParams() // URL'den organizasyon slug'ı
@@ -21,6 +29,9 @@ export default function PublicApplicationPage() {
   const [sonuc, setSonuc] = useState({ slug: null, organization: null, error: null })
   const loading = sonuc.slug !== orgSlug
   const { organization, error } = sonuc
+
+  // Girişten bu sayfaya dönüldüyse dönüş kaydı silinir.
+  useEffect(() => { donusTemizle() }, [])
 
   useEffect(() => {
     let iptal = false
@@ -64,16 +75,24 @@ export default function PublicApplicationPage() {
         </KurumBasligi>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
-          <PublicApplicationForm
-            organizationId={organization.id}
-            organizationName={organization.name}
-          />
+          {organization.basvuru_turu === 'kurumsal_eposta' ? (
+            <KurumsalEpostaBasvurusu
+              organizationId={organization.id}
+              organizationName={organization.name}
+              alanAdlari={organization.alan_adlari || []}
+            />
+          ) : (
+            <PublicApplicationForm
+              organizationId={organization.id}
+              organizationName={organization.name}
+            />
+          )}
 
           <aside aria-labelledby="surec-baslik" className="rounded-2xl border border-cizgi bg-yuzey p-6">
             <span className={birlestir(UST_ETIKET, 'text-metin-2')}>Süreç</span>
             <h2 id="surec-baslik" className="mt-2 font-baslik text-[19px] font-bold text-metin">Başvuru nasıl işler?</h2>
             <ol className="mt-5 flex flex-col gap-5">
-              {ADIMLAR.map(([baslik, metin], i) => (
+              {(organization.basvuru_turu === 'kurumsal_eposta' ? ADIMLAR_SIRKET : ADIMLAR).map(([baslik, metin], i) => (
                 <li key={baslik} className="flex items-start gap-3.5">
                   <span className="w-8 h-8 shrink-0 rounded-lg bg-aksan-acik text-aksan font-baslik text-sm font-extrabold inline-flex items-center justify-center">{i + 1}</span>
                   <div className="min-w-0">

@@ -8,6 +8,7 @@ import NFCCardsPage from './pages/NFCCardsPage'
 import { useState, useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { ozelAlanAdiMi } from './lib/ozelAlanAdi'
+import { donusOku } from './lib/donusYolu'
 import { supabase } from './lib/supabaseClient'
 import PublicApplicationPage from './pages/PublicApplicationPage'
 import PublicMemberDirectoryPage from './pages/PublicMemberDirectoryPage'
@@ -117,8 +118,8 @@ function App() {
             <Route path="/cerez-politikasi" element={<CerezPolitikasi />} />
 
             {/* Auth routes */}
-            <Route path="/login" element={!session || hasPartnerCallback ? <Auth initialMode="login" /> : <Navigate to="/dashboard" />} />
-            <Route path="/signup" element={!session || hasPartnerCallback ? <Auth initialMode="signup" /> : <Navigate to="/dashboard" />} />
+            <Route path="/login" element={!session || hasPartnerCallback ? <Auth initialMode="login" /> : <Navigate to={donusOku() || '/dashboard'} />} />
+            <Route path="/signup" element={!session || hasPartnerCallback ? <Auth initialMode="signup" /> : <Navigate to={donusOku() || '/dashboard'} />} />
             <Route path="/auth/confirm" element={<AuthConfirm />} />
             <Route path="/sifre-yenile" element={<SifreYenile />} />
 
