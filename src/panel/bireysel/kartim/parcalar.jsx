@@ -4,6 +4,10 @@ import { Check, ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import { supabase } from '../../../lib/supabaseClient'
 import { birlestir } from '../../bicim'
 import { SEVIYELER, SEVIYE_AD, TEMA_RENKLERI } from './yardim'
+import { kontrast } from '../../../lib/kartTema'
+
+// Açık renkli örnekte onay işareti koyu çizilir.
+const acikMi = (r) => kontrast(r, '#FFFFFF') < 3
 
 export function Yakinda({ className }) {
   return (
@@ -200,24 +204,24 @@ export function SosyalGorunumSecici({ deger, onSec, disabled }) {
   )
 }
 
-export function RenkSecici({ deger, onSec, disabled }) {
+export function RenkSecici({ deger, onSec, disabled, renkler = TEMA_RENKLERI, etiket = 'Tema rengi' }) {
   const kucuk = String(deger || '').toLowerCase()
   return (
-    <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Tema rengi">
-      {TEMA_RENKLERI.map((r) => {
+    <div className="flex items-center gap-2 flex-wrap" role="group" aria-label={etiket}>
+      {renkler.map((r) => {
         const sec = kucuk === r.toLowerCase()
         return (
           <button
             key={r}
             type="button"
             disabled={disabled}
-            aria-label={`Tema rengi ${r}`}
+            aria-label={`${etiket} ${r}`}
             aria-pressed={sec}
             onClick={() => onSec(r)}
             style={{ background: r }}
-            className={birlestir('w-8 h-8 rounded-full inline-flex items-center justify-center text-white ring-offset-2 ring-offset-yuzey disabled:opacity-50', sec ? 'ring-2 ring-aksan' : 'ring-1 ring-cizgi')}
+            className={birlestir('w-8 h-8 rounded-full inline-flex items-center justify-center ring-offset-2 ring-offset-yuzey disabled:opacity-50', sec ? 'ring-2 ring-aksan' : 'ring-1 ring-cizgi')}
           >
-            {sec && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+            {sec && <Check size={14} strokeWidth={3} aria-hidden="true" style={{ color: acikMi(r) ? '#111' : '#fff' }} />}
           </button>
         )
       })}
@@ -230,7 +234,7 @@ export function RenkSecici({ deger, onSec, disabled }) {
           disabled={disabled}
           onBlur={(e) => { if (e.target.value.toLowerCase() !== kucuk) onSec(e.target.value) }}
           className="w-6 h-6 rounded-full border-0 bg-transparent p-0 cursor-pointer"
-          aria-label="Özel tema rengi"
+          aria-label={`Özel ${etiket.toLocaleLowerCase('tr-TR')}`}
         />
         Özel
       </label>

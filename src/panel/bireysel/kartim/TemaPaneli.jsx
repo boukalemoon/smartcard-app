@@ -10,15 +10,17 @@ import { Kart, Dugme } from '../../ui'
 import { birlestir } from '../../bicim'
 import { RenkSecici } from './parcalar'
 import {
-  HAZIR_TEMALAR, IKON_MODLARI, KARARTMA_VARSAYILAN, VARSAYILAN_VURGU, ZEMINLER,
-  okunurVurgu, temaCoz, temaKayit,
+  HAZIR_TEMALAR, IKON_MODLARI, KARARTMA_VARSAYILAN, SIMGE_RENKLERI, VARSAYILAN_VURGU, ZEMINLER, ZEMIN_RENKLERI,
+  temaCoz, temaDegiskenleri, temaKayit,
 } from '../../../lib/kartTema'
+
+const HEX = /^#[0-9a-f]{6}$/i
 
 function Secenekler({ etiket, secenekler, deger, onSec }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[13px] font-semibold">{etiket}</span>
-      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={etiket}>
+      <div className={birlestir('grid gap-1.5', secenekler.length > 3 ? 'grid-cols-2' : 'grid-cols-3')} role="group" aria-label={etiket}>
         {secenekler.map((s) => (
           <button
             key={s.deger || 'bos'}
@@ -53,8 +55,11 @@ export default function TemaPaneli({ anaProfil, renk, tema, ozelTema, onTaslak, 
   const hazirSec = (h) => setT({ bant: h.bant, tema: temaCoz({ ...(h.tema || {}), hazir: h.id }) })
 
   const vurgu = t.tema.vurgu || VARSAYILAN_VURGU
-  const uyari = t.tema.vurgu && ((t.tema.zemin !== 'koyu' && okunurVurgu(vurgu, false).ayarlandi)
-    || (t.tema.zemin !== 'acik' && okunurVurgu(vurgu, true).ayarlandi))
+  // Vurgu, seçilen zeminde (ziyaretçiye göreyse iki durumda da) okunur mu?
+  const uyari = temaDegiskenleri(t.tema, false).vurguAyarlandi || (!t.tema.zemin && temaDegiskenleri(t.tema, true).vurguAyarlandi)
+  const zeminSecimi = HEX.test(t.tema.zemin) ? 'ozel' : t.tema.zemin
+  const zeminSec = (v) => degis({ tema: { zemin: v === 'ozel' ? (t.tema.zemin === 'koyu' ? '#0D1324' : '#FAF7F2') : v } })
+  const ikonSec = (v) => degis({ tema: { ikon: v, simge: v === 'ozel' ? (t.tema.simge || t.tema.vurgu || '#162349') : t.tema.simge } })
 
   const kaydet = async () => {
     if (await onKaydet({ bant: t.bant, tema: temaKayit(t.tema) })) onTaslak(null)
@@ -118,8 +123,21 @@ export default function TemaPaneli({ anaProfil, renk, tema, ozelTema, onTaslak, 
         )}
       </div>
 
-      <Secenekler etiket="Simge rengi" secenekler={IKON_MODLARI} deger={t.tema.ikon} onSec={(v) => degis({ tema: { ikon: v } })} />
-      <Secenekler etiket="Kart zemini" secenekler={ZEMINLER} deger={t.tema.zemin} onSec={(v) => degis({ tema: { zemin: v } })} />
+      <div className="flex flex-col gap-2">
+        <Secenekler etiket="Simge rengi" secenekler={IKON_MODLARI} deger={t.tema.ikon} onSec={ikonSec} />
+        {t.tema.ikon === 'ozel' && (
+          <RenkSecici etiket="Simge rengi" renkler={SIMGE_RENKLERI} deger={t.tema.simge} onSec={(r) => degis({ tema: { simge: r } })} />
+        )}
+      </div>
+      <div className="flex flex-col gap-2">
+        <Secenekler etiket="Kart zemini" secenekler={ZEMINLER} deger={zeminSecimi} onSec={zeminSec} />
+        {zeminSecimi === 'ozel' && (
+          <>
+            <RenkSecici etiket="Zemin rengi" renkler={ZEMIN_RENKLERI} deger={t.tema.zemin} onSec={(r) => degis({ tema: { zemin: r } })} />
+            <p className="text-xs text-metin-2">Bloklar, çizgiler ve yazılar bu renge göre otomatik ayarlanır; koyu zeminde yazılar açık olur.</p>
+          </>
+        )}
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="tema-karartma" className="text-[13px] font-semibold flex justify-between">

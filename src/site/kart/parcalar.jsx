@@ -30,7 +30,7 @@ export function Blok({ baslik, baslikId, sag, className, children, ...p }) {
 export function SimgeKutu({ ikon: Ikon, className, children }) {
   const { ikon } = useKartTema()
   return (
-    <span className={birlestir('w-9 h-9 rounded-[10px] bg-yuzey-2 inline-flex items-center justify-center shrink-0', ikon === 'tek' ? 'text-metin' : 'text-aksan', className)} aria-hidden="true">
+    <span className={birlestir('w-9 h-9 rounded-[10px] bg-yuzey-2 inline-flex items-center justify-center shrink-0', ikon === 'tek' ? 'text-metin' : ikon === 'ozel' ? 'text-[rgb(var(--renk-simge-metin))]' : 'text-aksan', className)} aria-hidden="true">
       {Ikon ? <Ikon size={18} /> : children}
     </span>
   )

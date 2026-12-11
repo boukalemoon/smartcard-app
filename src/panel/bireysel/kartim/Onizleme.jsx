@@ -265,7 +265,7 @@ export function TelefonOnizleme({ editor, profile, persona, kitle, renk, tema, r
   const kariyer = [['title', 'Unvan'], ['company', 'Şirket / Kurum'], ['department', 'Departman']]
     .filter(([k]) => gorunur(k) && doluMu(deger(k)))
   // Sosyal simge örneği: platform renkleri / tema rengi / tek renk.
-  const simgeRengi = (i) => (tv.ikon === 'tema' ? 'bg-aksan' : tv.ikon === 'tek' ? 'bg-metin-2' : i % 2 ? 'bg-vurgu' : 'bg-murekkep')
+  const simgeRengi = (i) => (tv.ikon === 'tema' ? 'bg-aksan' : tv.ikon === 'tek' ? 'bg-metin-2' : tv.ikon === 'ozel' ? 'bg-[rgb(var(--renk-simge))]' : i % 2 ? 'bg-vurgu' : 'bg-murekkep')
   const dogrulanan = (editor?.fields || []).find((f) => f.verified && gorunur(f.key))
 
   const iletisim = ['email', 'phone', 'whatsapp', 'website', 'city']
