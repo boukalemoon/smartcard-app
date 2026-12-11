@@ -488,7 +488,13 @@ export default function Kartim({ ctx }) {
       showToast('Üst bölüm kaydedildi', 'success')
       return true
     },
+    // Kapak da profil başına (11.12.2026): ana profil hesabın kapağını yazar;
+    // diğer profil kendi kapağını tutar, boşsa ana profilinki görünür.
     kapakKaydet: async (url) => {
+      if (persona && !persona.is_primary) {
+        return personaGuncelle({ background_image_url: url || '' },
+          url ? 'Bu profilin kapağı kaydedildi' : 'Ana profilin kapağı kullanılacak')
+      }
       try {
         await ctx.profilAlaniKaydet({ background_image_url: url })
         setProfile((p) => ({ ...p, background_image_url: url }))

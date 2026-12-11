@@ -17,6 +17,9 @@ function Form({ ctx, editor, islem, renk, onBitti }) {
   }
   const [d, setD] = useState({ name: p.name || '', title: etkin('title'), company: etkin('company'), gorunen: editor.persona?.display_name || '' })
   const [kaydediliyor, setKaydediliyor] = useState(false)
+  // Kapak: ana profilde hesabın kapağı; diğerinde profile özel, yoksa ana kapak.
+  const ozelKapak = !anaProfil ? editor.persona?.background_image_url || null : null
+  const kapak = anaProfil ? p.background_image_url : (ozelKapak || p.background_image_url)
   const alanlar = ['title', 'company'].map((k) => editor.fields.find((f) => f.key === k)).filter(Boolean)
 
   const kaydet = async (e) => {
@@ -51,7 +54,15 @@ function Form({ ctx, editor, islem, renk, onBitti }) {
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
         <GorselYukle kova="avatars" kare etiket="Profil fotoğrafı" mevcut={p.avatar_url} bildir={ctx.showToast} onYuklendi={(url) => ctx.updateAvatar(url)} />
-        <GorselYukle kova="backgrounds" maksMb={5} etiket="Kapak görseli" mevcut={p.background_image_url} bildir={ctx.showToast} onYuklendi={islem.kapakKaydet} onKaldir={() => islem.kapakKaydet(null)} />
+        <GorselYukle
+          kova="backgrounds" maksMb={5} kimlik="gorsel-kapak"
+          etiket={anaProfil ? 'Kapak görseli · önerilen 1200×900' : ozelKapak ? 'Kapak görseli · yalnız bu profil' : 'Kapak görseli · şu an ana profilden'}
+          mevcut={kapak} bildir={ctx.showToast}
+          // Ana profilden gelen kapak paylaşılıyor: üstüne yüklerken silinmez.
+          eskisiniSil={anaProfil || !!ozelKapak}
+          onYuklendi={islem.kapakKaydet}
+          onKaldir={anaProfil || ozelKapak ? () => islem.kapakKaydet(null) : undefined}
+        />
       </div>
       <div className="flex flex-col gap-2">
         <span className="text-[13px] font-semibold">Tema rengi</span>
@@ -74,7 +85,8 @@ export default function UstBolum({ ctx, editor, islem, renk }) {
   const alt = [deger('title'), deger('company')].filter(Boolean)
   const seviye = ortakSeviye(['title', 'company'].map((k) => editor.fields.find((f) => f.key === k)).filter(Boolean))
   const dogrulanan = editor.fields.filter((f) => f.verified).map((f) => f.label)
-  const kapak = p.background_image_url ? 'kapak görseli' : `tema ${String(renk || '').toUpperCase()}`
+  const kapakUrl = x.background_image_url || p.background_image_url
+  const kapak = kapakUrl ? (x.background_image_url && !x.is_primary ? 'bu profile özel görsel' : 'kapak görseli') : `tema ${String(renk || '').toUpperCase()}`
 
   return (
     <Kart className="p-5 flex flex-col gap-3" aria-labelledby="kartim-ust">
